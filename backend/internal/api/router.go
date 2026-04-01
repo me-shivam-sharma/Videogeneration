@@ -1,37 +1,50 @@
 package api
 
 import (
-	"strings"
-
 	"github.com/go-chi/chi/v5"
-	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/shivamsharma/videogeneration/internal/config"
-	"github.com/shivamsharma/videogeneration/internal/repository"
 )
 
-func NewRouter(cfg *config.Config, pool *pgxpool.Pool) *chi.Mux {
+func NewRouter(cfg *config.Config, h *Handlers) *chi.Mux {
 	r := chi.NewRouter()
 
-	r.Use(chimw.Logger)
-	r.Use(chimw.Recoverer)
-	r.Use(chimw.RequestID)
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins: strings.Split(cfg.AllowedOrigins, ","),
+		AllowedOrigins: []string{cfg.AllowedOrigins},
 		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders: []string{"Content-Type", "Authorization"},
 		MaxAge:         86400,
 	}))
-
-	projectRepo := repository.NewProjectRepo(pool)
-	projectH := NewProjectHandler(projectRepo)
+	r.Use(Logger)
 
 	r.Route("/api", func(r chi.Router) {
-		r.Post("/projects", projectH.Create)
-		r.Get("/projects", projectH.List)
-		r.Get("/projects/{id}", projectH.GetByID)
-		r.Put("/projects/{id}", projectH.Update)
+		r.Post("/projects", h.CreateProject)
+		r.Get("/projects", h.ListProjects)
+		r.Get("/projects/{id}", h.GetProject)
+		r.Put("/projects/{id}", h.UpdateProject)
+
+		r.Post("/projects/{id}/analyze", h.AnalyzeStory)
+		r.Post("/projects/{id}/segment", h.SegmentStory)
+
+		r.Get("/projects/{id}/scenes", h.ListScenes)
+		r.Put("/scenes/{id}", h.UpdateScene)
+
+		r.Post("/scenes/{id}/generate-prompt", h.GeneratePrompt)
+		r.Get("/scenes/{id}/prompts", h.ListPromptsByScene)
+		r.Put("/prompts/{id}", h.UpdatePrompt)
+
+		r.Post("/prompts/{id}/generate-video", h.GenerateVideo)
+		r.Get("/generations/{id}/status", h.GetGenerationStatus)
+		r.Get("/projects/{id}/generation-status", h.GetProjectGenerationStatus)
+		r.Post("/generations/{id}/approve", h.ApproveGeneration)
+		r.Post("/generations/{id}/reject", h.RejectGeneration)
+
+		r.Post("/projects/{id}/characters", h.CreateCharacter)
+		r.Get("/projects/{id}/characters", h.ListCharacters)
+		r.Get("/characters/{id}", h.GetCharacter)
+		r.Put("/characters/{id}", h.UpdateCharacter)
+		r.Delete("/characters/{id}", h.DeleteCharacter)
+		r.Put("/scenes/{id}/characters", h.SetSceneCharacters)
 	})
 
 	return r

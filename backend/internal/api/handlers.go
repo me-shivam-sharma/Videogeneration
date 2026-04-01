@@ -1,0 +1,700 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/shivamsharma/videogeneration/internal/models"
+	"github.com/shivamsharma/videogeneration/internal/repository"
+	"github.com/shivamsharma/videogeneration/internal/services"
+	"github.com/shivamsharma/videogeneration/pkg/response"
+)
+
+type Handlers struct {
+	Projects    *repository.ProjectRepo
+	Scenes      *repository.SceneRepo
+	Prompts     *repository.PromptRepo
+	Generations *repository.GenerationRepo
+	Characters  *repository.CharacterRepo
+	AI          services.AIProvider
+	Veo         *services.VeoService
+}
+
+// --- Projects ---
+
+type createProjectReq struct {
+	Title     string `json:"title"`
+	StoryText string `json:"story_text"`
+}
+
+func (h *Handlers) CreateProject(w http.ResponseWriter, r *http.Request) {
+	var req createProjectReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid JSON body"))
+		return
+	}
+	if req.Title == "" || req.StoryText == "" {
+		response.Error(w, models.NewValidationError("MISSING_FIELDS", "title and story_text are required"))
+		return
+	}
+	if len(req.StoryText) < 50 {
+		response.Error(w, models.NewValidationError("STORY_TOO_SHORT", "Story must be at least 50 characters"))
+		return
+	}
+
+	p, err := h.Projects.Create(r.Context(), req.Title, req.StoryText)
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.Created(w, p)
+}
+
+func (h *Handlers) ListProjects(w http.ResponseWriter, r *http.Request) {
+	projects, err := h.Projects.List(r.Context())
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	if projects == nil {
+		projects = []models.Project{}
+	}
+	response.JSON(w, http.StatusOK, projects)
+}
+
+func (h *Handlers) GetProject(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid project ID"))
+		return
+	}
+	p, err := h.Projects.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("project"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, p)
+}
+
+type updateProjectReq struct {
+	Title          *string `json:"title,omitempty"`
+	StoryText      *string `json:"story_text,omitempty"`
+	FilmType       *string `json:"film_type,omitempty"`
+	DurationTarget *int    `json:"duration_target,omitempty"`
+	VisualStyle    *string `json:"visual_style,omitempty"`
+	Resolution     *string `json:"resolution,omitempty"`
+}
+
+func (h *Handlers) UpdateProject(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid project ID"))
+		return
+	}
+
+	p, err := h.Projects.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("project"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+
+	var req updateProjectReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid JSON body"))
+		return
+	}
+	if req.Title != nil {
+		p.Title = *req.Title
+	}
+	if req.StoryText != nil {
+		p.StoryText = *req.StoryText
+	}
+	if req.FilmType != nil {
+		p.FilmType = req.FilmType
+	}
+	if req.DurationTarget != nil {
+		p.DurationTarget = req.DurationTarget
+	}
+	if req.VisualStyle != nil {
+		p.VisualStyle = req.VisualStyle
+	}
+	if req.Resolution != nil {
+		p.Resolution = req.Resolution
+	}
+
+	if err := h.Projects.Update(r.Context(), p); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, p)
+}
+
+// --- Story Analysis ---
+
+func (h *Handlers) AnalyzeStory(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid project ID"))
+		return
+	}
+
+	p, err := h.Projects.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("project"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+
+	analysis, err := h.AI.AnalyzeStory(r.Context(), p.StoryText)
+	if err != nil {
+		response.Error(w, models.NewUpstreamError("AI", err.Error()))
+		return
+	}
+	response.JSON(w, http.StatusOK, analysis)
+}
+
+func (h *Handlers) SegmentStory(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid project ID"))
+		return
+	}
+
+	p, err := h.Projects.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("project"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+
+	segments, err := h.AI.SegmentStory(r.Context(), p.StoryText)
+	if err != nil {
+		response.Error(w, models.NewUpstreamError("AI", err.Error()))
+		return
+	}
+
+	// Save scenes to DB
+	var scenes []models.Scene
+	for i, seg := range segments {
+		scene, err := h.Scenes.Create(r.Context(), &models.Scene{
+			ProjectID:        id,
+			OrderIndex:       i + 1,
+			Title:            seg.Title,
+			Description:      seg.Description,
+			DurationEstimate: seg.DurationEstimate,
+			VoiceoverText:    seg.VoiceoverText,
+		})
+		if err != nil {
+			response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+			return
+		}
+		scenes = append(scenes, *scene)
+	}
+
+	response.Created(w, scenes)
+}
+
+// --- Scenes ---
+
+func (h *Handlers) ListScenes(w http.ResponseWriter, r *http.Request) {
+	projectID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid project ID"))
+		return
+	}
+	scenes, err := h.Scenes.ListByProject(r.Context(), projectID)
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	if scenes == nil {
+		scenes = []models.Scene{}
+	}
+	response.JSON(w, http.StatusOK, scenes)
+}
+
+type updateSceneReq struct {
+	Title            *string `json:"title,omitempty"`
+	Description      *string `json:"description,omitempty"`
+	DurationEstimate *int    `json:"duration_estimate,omitempty"`
+	VoiceoverText    *string `json:"voiceover_text,omitempty"`
+}
+
+func (h *Handlers) UpdateScene(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid scene ID"))
+		return
+	}
+
+	s, err := h.Scenes.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("scene"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+
+	var req updateSceneReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid JSON body"))
+		return
+	}
+	if req.Title != nil {
+		s.Title = *req.Title
+	}
+	if req.Description != nil {
+		s.Description = *req.Description
+	}
+	if req.DurationEstimate != nil {
+		s.DurationEstimate = *req.DurationEstimate
+	}
+	if req.VoiceoverText != nil {
+		s.VoiceoverText = *req.VoiceoverText
+	}
+
+	if err := h.Scenes.Update(r.Context(), s); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, s)
+}
+
+// --- Prompts ---
+
+func (h *Handlers) GeneratePrompt(w http.ResponseWriter, r *http.Request) {
+	sceneID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid scene ID"))
+		return
+	}
+
+	scene, err := h.Scenes.GetByID(r.Context(), sceneID)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("scene"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+
+	project, err := h.Projects.GetByID(r.Context(), scene.ProjectID)
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+
+	generated, err := h.AI.GenerateVeoPrompt(r.Context(), scene, project)
+	if err != nil {
+		response.Error(w, models.NewUpstreamError("AI", err.Error()))
+		return
+	}
+
+	prompt, err := h.Prompts.Create(r.Context(), &models.Prompt{
+		SceneID:         sceneID,
+		PromptText:      generated.PromptText,
+		CameraDirection: generated.CameraDirection,
+		Lighting:        generated.Lighting,
+	})
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.Created(w, prompt)
+}
+
+type updatePromptReq struct {
+	PromptText      *string `json:"prompt_text,omitempty"`
+	CameraDirection *string `json:"camera_direction,omitempty"`
+	Lighting        *string `json:"lighting,omitempty"`
+}
+
+func (h *Handlers) ListPromptsByScene(w http.ResponseWriter, r *http.Request) {
+	sceneID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid scene ID"))
+		return
+	}
+	prompts, err := h.Prompts.GetByScene(r.Context(), sceneID)
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	if prompts == nil {
+		prompts = []models.Prompt{}
+	}
+	response.JSON(w, http.StatusOK, prompts)
+}
+
+func (h *Handlers) UpdatePrompt(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid prompt ID"))
+		return
+	}
+
+	p, err := h.Prompts.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("prompt"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+
+	var req updatePromptReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid JSON body"))
+		return
+	}
+	if req.PromptText != nil {
+		p.PromptText = *req.PromptText
+	}
+	if req.CameraDirection != nil {
+		p.CameraDirection = *req.CameraDirection
+	}
+	if req.Lighting != nil {
+		p.Lighting = *req.Lighting
+	}
+
+	if err := h.Prompts.Update(r.Context(), p); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, p)
+}
+
+// --- Video Generation ---
+
+func (h *Handlers) GenerateVideo(w http.ResponseWriter, r *http.Request) {
+	promptID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid prompt ID"))
+		return
+	}
+
+	prompt, err := h.Prompts.GetByID(r.Context(), promptID)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("prompt"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+
+	gen, err := h.Generations.Create(r.Context(), &models.Generation{
+		SceneID:  prompt.SceneID,
+		PromptID: promptID,
+	})
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+
+	// Start async video generation
+	go h.Veo.StartGeneration(gen, prompt.PromptText)
+
+	response.Created(w, gen)
+}
+
+func (h *Handlers) GetGenerationStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid generation ID"))
+		return
+	}
+	gen, err := h.Generations.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("generation"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, gen)
+}
+
+func (h *Handlers) GetProjectGenerationStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid project ID"))
+		return
+	}
+	gens, err := h.Generations.ListByProject(r.Context(), id)
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, gens)
+}
+
+func (h *Handlers) ApproveGeneration(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid generation ID"))
+		return
+	}
+	gen, err := h.Generations.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("generation"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	if gen.Status != models.GenerationStatusSuccess {
+		response.Error(w, models.NewBadRequestError("generation is not in success state"))
+		return
+	}
+	scene, err := h.Scenes.GetByID(r.Context(), gen.SceneID)
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	scene.Status = models.SceneStatusApproved
+	if err := h.Scenes.Update(r.Context(), scene); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, scene)
+}
+
+func (h *Handlers) RejectGeneration(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid generation ID"))
+		return
+	}
+	gen, err := h.Generations.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("generation"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	scene, err := h.Scenes.GetByID(r.Context(), gen.SceneID)
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	scene.Status = models.SceneStatusPending
+	if err := h.Scenes.Update(r.Context(), scene); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, scene)
+}
+
+// --- Characters ---
+
+type createCharacterReq struct {
+	Name                   string  `json:"name"`
+	Age                    *string `json:"age,omitempty"`
+	Gender                 *string `json:"gender,omitempty"`
+	PhysicalDescription    *string `json:"physical_description,omitempty"`
+	Clothing               *string `json:"clothing,omitempty"`
+	DistinguishingFeatures *string `json:"distinguishing_features,omitempty"`
+	PersonalityNotes       *string `json:"personality_notes,omitempty"`
+}
+
+func (h *Handlers) CreateCharacter(w http.ResponseWriter, r *http.Request) {
+	projectID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid project ID"))
+		return
+	}
+
+	var req createCharacterReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid JSON body"))
+		return
+	}
+	if req.Name == "" {
+		response.Error(w, models.NewValidationError("MISSING_FIELDS", "name is required"))
+		return
+	}
+
+	c := &models.Character{
+		ProjectID:              projectID,
+		Name:                   req.Name,
+		Age:                    req.Age,
+		Gender:                 req.Gender,
+		PhysicalDescription:    req.PhysicalDescription,
+		Clothing:               req.Clothing,
+		DistinguishingFeatures: req.DistinguishingFeatures,
+		PersonalityNotes:       req.PersonalityNotes,
+	}
+	if err := h.Characters.Create(r.Context(), c); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.Created(w, c)
+}
+
+func (h *Handlers) ListCharacters(w http.ResponseWriter, r *http.Request) {
+	projectID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid project ID"))
+		return
+	}
+	characters, err := h.Characters.ListByProject(r.Context(), projectID)
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	if characters == nil {
+		characters = []models.Character{}
+	}
+	response.JSON(w, http.StatusOK, characters)
+}
+
+func (h *Handlers) GetCharacter(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid character ID"))
+		return
+	}
+	c, err := h.Characters.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("character"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, c)
+}
+
+type updateCharacterReq struct {
+	Name                   *string `json:"name,omitempty"`
+	Age                    *string `json:"age,omitempty"`
+	Gender                 *string `json:"gender,omitempty"`
+	PhysicalDescription    *string `json:"physical_description,omitempty"`
+	Clothing               *string `json:"clothing,omitempty"`
+	DistinguishingFeatures *string `json:"distinguishing_features,omitempty"`
+	PersonalityNotes       *string `json:"personality_notes,omitempty"`
+}
+
+func (h *Handlers) UpdateCharacter(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid character ID"))
+		return
+	}
+
+	c, err := h.Characters.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("character"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+
+	var req updateCharacterReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid JSON body"))
+		return
+	}
+	if req.Name != nil {
+		c.Name = *req.Name
+	}
+	if req.Age != nil {
+		c.Age = req.Age
+	}
+	if req.Gender != nil {
+		c.Gender = req.Gender
+	}
+	if req.PhysicalDescription != nil {
+		c.PhysicalDescription = req.PhysicalDescription
+	}
+	if req.Clothing != nil {
+		c.Clothing = req.Clothing
+	}
+	if req.DistinguishingFeatures != nil {
+		c.DistinguishingFeatures = req.DistinguishingFeatures
+	}
+	if req.PersonalityNotes != nil {
+		c.PersonalityNotes = req.PersonalityNotes
+	}
+
+	if err := h.Characters.Update(r.Context(), c); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, c)
+}
+
+func (h *Handlers) DeleteCharacter(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid character ID"))
+		return
+	}
+	if err := h.Characters.Delete(r.Context(), id); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+type setSceneCharactersReq struct {
+	CharacterIDs []uuid.UUID `json:"character_ids"`
+}
+
+func (h *Handlers) SetSceneCharacters(w http.ResponseWriter, r *http.Request) {
+	sceneID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, models.NewBadRequestError("invalid scene ID"))
+		return
+	}
+
+	var req setSceneCharactersReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid JSON body"))
+		return
+	}
+
+	if err := h.Characters.SetSceneCharacters(r.Context(), sceneID, req.CharacterIDs); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+
+	characters, err := h.Characters.GetSceneCharacters(r.Context(), sceneID)
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	if characters == nil {
+		characters = []models.Character{}
+	}
+	response.JSON(w, http.StatusOK, characters)
+}
