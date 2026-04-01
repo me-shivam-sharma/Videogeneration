@@ -76,6 +76,13 @@ func NewRouter(cfg *config.Config, h *Handlers) *chi.Mux {
 		r.Get("/assemblies/{id}/download", h.DownloadAssembly)
 		r.Get("/assemblies/{id}/subtitles", h.GetSubtitles)
 		r.Delete("/assemblies/{id}", h.DeleteAssembly)
+
+		r.Get("/projects/{id}/timeline", h.GetTimeline)
+		r.Put("/projects/{id}/timeline", h.SaveTimeline)
+		r.Get("/projects/{id}/timeline/versions", h.ListTimelineVersions)
+		r.Get("/projects/{id}/timeline/versions/{version}", h.GetTimelineVersion)
+		r.Get("/projects/{id}/export-edl", h.ExportEDL)
+		r.Post("/projects/{id}/import-edl", h.ImportEDL)
 	})
 
 	return r

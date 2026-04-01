@@ -25,6 +25,7 @@ type Handlers struct {
 	Audio       *repository.AudioRepo
 	References  *repository.ReferenceRepo
 	Assemblies  *repository.AssemblyRepo
+	Timelines   *repository.TimelineRepo
 	AI          services.AIProvider
 	Veo         *services.VeoService
 	Assembler   *services.AssemblerService

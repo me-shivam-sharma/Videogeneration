@@ -66,6 +66,7 @@ func main() {
 	audioRepo := repository.NewAudioRepo(pool)
 	referenceRepo := repository.NewReferenceRepo(pool)
 	assemblyRepo := repository.NewAssemblyRepo(pool)
+	timelineRepo := repository.NewTimelineRepo(pool)
 	store := storage.NewLocalStorage(cfg.StoragePath)
 	assemblerSvc := services.NewAssemblerService(cfg.StoragePath)
 	subtitleSvc := services.NewSubtitleService()
@@ -80,6 +81,7 @@ func main() {
 		Audio:       audioRepo,
 		References:  referenceRepo,
 		Assemblies:  assemblyRepo,
+		Timelines:   timelineRepo,
 		AI:          aiProvider,
 		Veo:         veo,
 		Assembler:   assemblerSvc,
