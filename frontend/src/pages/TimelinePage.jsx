@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { timelineApi } from '../services/timelineApi'
+import { TimelineProvider, useTimeline } from '../components/timeline/TimelineContext'
+import TimelineCanvas from '../components/timeline/TimelineCanvas'
 
-export default function TimelinePage() {
+function TimelinePageInner() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { dispatch } = useTimeline()
 
-  const [timeline, setTimeline] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -14,7 +16,7 @@ export default function TimelinePage() {
     async function load() {
       try {
         const data = await timelineApi.getTimeline(id)
-        setTimeline(data)
+        if (data) dispatch({ type: 'LOAD_STATE', payload: data })
       } catch (err) {
         // Non-fatal — timeline may not exist yet for this project
         setError(err.message || 'Failed to load timeline')
@@ -23,10 +25,11 @@ export default function TimelinePage() {
       }
     }
     load()
-  }, [id])
+  }, [id, dispatch])
 
   return (
     <div className="flex flex-col bg-gray-950 text-white" style={{ height: 'calc(100vh - 73px)' }}>
+
       {/* Top bar: Transport Controls — 48px fixed */}
       <div
         className="flex items-center justify-between px-4 border-b border-gray-700 bg-gray-900 shrink-0"
@@ -96,9 +99,7 @@ export default function TimelinePage() {
             ) : (
               <div className="text-center space-y-2">
                 <p className="text-gray-500 text-xs">InspectorPanel</p>
-                {timeline && (
-                  <p className="text-gray-600 text-xs">Timeline loaded</p>
-                )}
+                <p className="text-gray-600 text-xs">Select a clip to inspect</p>
               </div>
             )}
           </div>
@@ -119,22 +120,30 @@ export default function TimelinePage() {
         </div>
 
         {/* Timeline Canvas content */}
-        <div className="flex-1 flex flex-col bg-gray-950">
-          <div className="px-3 py-2 border-b border-gray-700 bg-gray-900">
+        <div className="flex-1 flex flex-col bg-gray-950 min-w-0">
+          <div className="px-3 py-2 border-b border-gray-700 bg-gray-900 shrink-0">
             <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Timeline Canvas</span>
           </div>
-          <div className="flex-1 flex items-center justify-center">
+          <div className="flex-1 min-h-0">
             {loading ? (
-              <p className="text-gray-500 text-sm">Loading timeline...</p>
-            ) : (
-              <div className="text-center space-y-3">
-                <p className="text-gray-600 text-sm">TimelineCanvas</p>
-                <p className="text-gray-700 text-xs">Drag clips here to arrange your film</p>
+              <div className="flex items-center justify-center h-full">
+                <p className="text-gray-500 text-sm">Loading timeline...</p>
               </div>
+            ) : (
+              <TimelineCanvas />
             )}
           </div>
         </div>
       </div>
     </div>
+  )
+}
+
+export default function TimelinePage() {
+  const { id } = useParams()
+  return (
+    <TimelineProvider projectId={id}>
+      <TimelinePageInner />
+    </TimelineProvider>
   )
 }
