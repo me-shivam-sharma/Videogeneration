@@ -11,6 +11,7 @@ import (
 	"github.com/shivamsharma/videogeneration/internal/models"
 	"github.com/shivamsharma/videogeneration/internal/repository"
 	"github.com/shivamsharma/videogeneration/internal/services"
+	"github.com/shivamsharma/videogeneration/internal/storage"
 	"github.com/shivamsharma/videogeneration/pkg/response"
 )
 
@@ -23,6 +24,7 @@ type Handlers struct {
 	Templates   *repository.TemplateRepo
 	AI          services.AIProvider
 	Veo         *services.VeoService
+	Storage     storage.Provider
 }
 
 // --- Projects ---

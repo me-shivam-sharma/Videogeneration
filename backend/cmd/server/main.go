@@ -15,6 +15,7 @@ import (
 	"github.com/shivamsharma/videogeneration/internal/config"
 	"github.com/shivamsharma/videogeneration/internal/repository"
 	"github.com/shivamsharma/videogeneration/internal/services"
+	"github.com/shivamsharma/videogeneration/internal/storage"
 )
 
 func main() {
@@ -62,6 +63,7 @@ func main() {
 
 	characterRepo := repository.NewCharacterRepo(pool)
 	templateRepo := repository.NewTemplateRepo(pool)
+	store := storage.NewLocalStorage(cfg.StoragePath)
 
 	handlers := &api.Handlers{
 		Projects:    repository.NewProjectRepo(pool),
@@ -72,6 +74,7 @@ func main() {
 		Templates:   templateRepo,
 		AI:          aiProvider,
 		Veo:         veo,
+		Storage:     store,
 	}
 
 	router := api.NewRouter(cfg, handlers)

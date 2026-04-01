@@ -1,6 +1,8 @@
 package api
 
 import (
+	"net/http"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
 	"github.com/shivamsharma/videogeneration/internal/config"
@@ -16,6 +18,9 @@ func NewRouter(cfg *config.Config, h *Handlers) *chi.Mux {
 		MaxAge:         86400,
 	}))
 	r.Use(Logger)
+
+	// Serve uploaded media files outside the /api group.
+	r.Handle("/media/*", http.StripPrefix("/media/", http.FileServer(http.Dir(cfg.StoragePath))))
 
 	r.Route("/api", func(r chi.Router) {
 		r.Post("/projects", h.CreateProject)
