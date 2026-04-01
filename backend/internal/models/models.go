@@ -69,6 +69,18 @@ type Character struct {
 	UpdatedAt              time.Time `json:"updated_at"`
 }
 
+type PromptTemplate struct {
+	ID           string    `json:"id"`
+	Category     string    `json:"category"`
+	Name         string    `json:"name"`
+	TemplateText string    `json:"template_text"`
+	Tags         []string  `json:"tags"`
+	IsBuiltin    bool      `json:"is_builtin"`
+	ProjectID    *string   `json:"project_id,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
 const (
 	ProjectStatusDraft      = "draft"
 	ProjectStatusGenerating = "generating"
