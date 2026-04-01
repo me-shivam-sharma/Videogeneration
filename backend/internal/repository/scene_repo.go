@@ -18,13 +18,42 @@ func NewSceneRepo(pool *pgxpool.Pool) *SceneRepo {
 	return &SceneRepo{pool: pool}
 }
 
+// scanScene reads all scene columns in the order used by every SELECT in this file.
+// Column order: id, project_id, order_index, title, description, duration_estimate,
+//
+//	voiceover_text, status, transition_type, transition_duration,
+//	color_brightness, color_contrast, color_saturation, color_temperature,
+//	lut_file_path, created_at, updated_at
+func scanScene(row interface {
+	Scan(...any) error
+}, s *models.Scene) error {
+	return row.Scan(
+		&s.ID, &s.ProjectID, &s.OrderIndex, &s.Title, &s.Description,
+		&s.DurationEstimate, &s.VoiceoverText, &s.Status,
+		&s.TransitionType, &s.TransitionDuration,
+		&s.ColorBrightness, &s.ColorContrast, &s.ColorSaturation, &s.ColorTemperature,
+		&s.LutFilePath,
+		&s.CreatedAt, &s.UpdatedAt,
+	)
+}
+
+const sceneSelectCols = `id, project_id, order_index, title, description, duration_estimate,
+	voiceover_text, status, transition_type, transition_duration,
+	color_brightness, color_contrast, color_saturation, color_temperature,
+	lut_file_path, created_at, updated_at`
+
 func (r *SceneRepo) Create(ctx context.Context, s *models.Scene) (*models.Scene, error) {
-	err := r.pool.QueryRow(ctx,
-		`INSERT INTO scenes (project_id, order_index, title, description, duration_estimate, voiceover_text)
-		 VALUES ($1, $2, $3, $4, $5, $6)
-		 RETURNING id, project_id, order_index, title, description, duration_estimate, voiceover_text, status, created_at, updated_at`,
+	err := scanScene(r.pool.QueryRow(ctx,
+		`INSERT INTO scenes
+		   (project_id, order_index, title, description, duration_estimate, voiceover_text,
+		    transition_type, transition_duration,
+		    color_brightness, color_contrast, color_saturation, color_temperature, lut_file_path)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		 RETURNING `+sceneSelectCols,
 		s.ProjectID, s.OrderIndex, s.Title, s.Description, s.DurationEstimate, s.VoiceoverText,
-	).Scan(&s.ID, &s.ProjectID, &s.OrderIndex, &s.Title, &s.Description, &s.DurationEstimate, &s.VoiceoverText, &s.Status, &s.CreatedAt, &s.UpdatedAt)
+		s.TransitionType, s.TransitionDuration,
+		s.ColorBrightness, s.ColorContrast, s.ColorSaturation, s.ColorTemperature, s.LutFilePath,
+	), s)
 	if err != nil {
 		return nil, err
 	}
@@ -33,10 +62,9 @@ func (r *SceneRepo) Create(ctx context.Context, s *models.Scene) (*models.Scene,
 
 func (r *SceneRepo) GetByID(ctx context.Context, id uuid.UUID) (*models.Scene, error) {
 	s := &models.Scene{}
-	err := r.pool.QueryRow(ctx,
-		`SELECT id, project_id, order_index, title, description, duration_estimate, voiceover_text, status, created_at, updated_at
-		 FROM scenes WHERE id = $1`, id,
-	).Scan(&s.ID, &s.ProjectID, &s.OrderIndex, &s.Title, &s.Description, &s.DurationEstimate, &s.VoiceoverText, &s.Status, &s.CreatedAt, &s.UpdatedAt)
+	err := scanScene(r.pool.QueryRow(ctx,
+		`SELECT `+sceneSelectCols+` FROM scenes WHERE id = $1`, id,
+	), s)
 	if err != nil {
 		return nil, err
 	}
@@ -45,8 +73,7 @@ func (r *SceneRepo) GetByID(ctx context.Context, id uuid.UUID) (*models.Scene, e
 
 func (r *SceneRepo) ListByProject(ctx context.Context, projectID uuid.UUID) ([]models.Scene, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT id, project_id, order_index, title, description, duration_estimate, voiceover_text, status, created_at, updated_at
-		 FROM scenes WHERE project_id = $1 ORDER BY order_index`, projectID)
+		`SELECT `+sceneSelectCols+` FROM scenes WHERE project_id = $1 ORDER BY order_index`, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +82,7 @@ func (r *SceneRepo) ListByProject(ctx context.Context, projectID uuid.UUID) ([]m
 	var scenes []models.Scene
 	for rows.Next() {
 		var s models.Scene
-		if err := rows.Scan(&s.ID, &s.ProjectID, &s.OrderIndex, &s.Title, &s.Description, &s.DurationEstimate, &s.VoiceoverText, &s.Status, &s.CreatedAt, &s.UpdatedAt); err != nil {
+		if err := scanScene(rows, &s); err != nil {
 			return nil, err
 		}
 		scenes = append(scenes, s)
@@ -65,9 +92,16 @@ func (r *SceneRepo) ListByProject(ctx context.Context, projectID uuid.UUID) ([]m
 
 func (r *SceneRepo) Update(ctx context.Context, s *models.Scene) error {
 	_, err := r.pool.Exec(ctx,
-		`UPDATE scenes SET order_index=$1, title=$2, description=$3, duration_estimate=$4, voiceover_text=$5, status=$6, updated_at=NOW()
-		 WHERE id=$7`,
-		s.OrderIndex, s.Title, s.Description, s.DurationEstimate, s.VoiceoverText, s.Status, s.ID)
+		`UPDATE scenes
+		 SET order_index=$1, title=$2, description=$3, duration_estimate=$4, voiceover_text=$5, status=$6,
+		     transition_type=$7, transition_duration=$8,
+		     color_brightness=$9, color_contrast=$10, color_saturation=$11, color_temperature=$12,
+		     lut_file_path=$13, updated_at=NOW()
+		 WHERE id=$14`,
+		s.OrderIndex, s.Title, s.Description, s.DurationEstimate, s.VoiceoverText, s.Status,
+		s.TransitionType, s.TransitionDuration,
+		s.ColorBrightness, s.ColorContrast, s.ColorSaturation, s.ColorTemperature,
+		s.LutFilePath, s.ID)
 	return err
 }
 
@@ -165,16 +199,20 @@ func (r *SceneRepo) Split(ctx context.Context, sceneID string, splitAt int) (*mo
 		return nil, nil, err
 	}
 
-	// Insert the new scene as part 2
+	// Insert the new scene as part 2, inheriting color/transition fields from original
 	part2Title := strings.TrimSpace(original.Title) + " (Part 2)"
 	newScene := &models.Scene{}
-	err = tx.QueryRow(ctx,
-		`INSERT INTO scenes (project_id, order_index, title, description, duration_estimate, voiceover_text, status)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)
-		 RETURNING id, project_id, order_index, title, description, duration_estimate, voiceover_text, status, created_at, updated_at`,
+	err = scanScene(tx.QueryRow(ctx,
+		`INSERT INTO scenes
+		   (project_id, order_index, title, description, duration_estimate, voiceover_text, status,
+		    transition_type, transition_duration,
+		    color_brightness, color_contrast, color_saturation, color_temperature, lut_file_path)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		 RETURNING `+sceneSelectCols,
 		original.ProjectID, original.OrderIndex+1, part2Title, secondHalf, secondDuration, secondVoice, models.SceneStatusPending,
-	).Scan(&newScene.ID, &newScene.ProjectID, &newScene.OrderIndex, &newScene.Title, &newScene.Description,
-		&newScene.DurationEstimate, &newScene.VoiceoverText, &newScene.Status, &newScene.CreatedAt, &newScene.UpdatedAt)
+		original.TransitionType, original.TransitionDuration,
+		original.ColorBrightness, original.ColorContrast, original.ColorSaturation, original.ColorTemperature, original.LutFilePath,
+	), newScene)
 	if err != nil {
 		return nil, nil, err
 	}
