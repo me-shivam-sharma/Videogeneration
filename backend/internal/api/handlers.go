@@ -304,7 +304,91 @@ func (h *Handlers) GeneratePrompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	generated, err := h.AI.GenerateVeoPrompt(r.Context(), scene, project)
+	// Fetch characters: prefer scene-specific, fall back to all project characters.
+	characters, err := h.Characters.GetSceneCharacters(r.Context(), sceneID)
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	if len(characters) == 0 {
+		characters, err = h.Characters.ListByProject(r.Context(), project.ID)
+		if err != nil {
+			response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+			return
+		}
+	}
+
+	// Build CharacterContext slice.
+	charCtxs := make([]services.CharacterContext, 0, len(characters))
+	for _, c := range characters {
+		cc := services.CharacterContext{Name: c.Name}
+		if c.Age != nil {
+			cc.Age = *c.Age
+		}
+		if c.Gender != nil {
+			cc.Gender = *c.Gender
+		}
+		if c.PhysicalDescription != nil {
+			cc.PhysicalDescription = *c.PhysicalDescription
+		}
+		if c.Clothing != nil {
+			cc.Clothing = *c.Clothing
+		}
+		if c.DistinguishingFeatures != nil {
+			cc.DistinguishingFeatures = *c.DistinguishingFeatures
+		}
+		charCtxs = append(charCtxs, cc)
+	}
+
+	// Find the previous scene and its latest prompt for continuity.
+	var previousPrompt *string
+	allScenes, err := h.Scenes.ListByProject(r.Context(), project.ID)
+	if err == nil {
+		for _, s := range allScenes {
+			if s.OrderIndex == scene.OrderIndex-1 {
+				if prev, err := h.Prompts.GetLatestByScene(r.Context(), s.ID); err == nil {
+					previousPrompt = &prev.PromptText
+				}
+				break
+			}
+		}
+	}
+
+	// Build ProjectContext.
+	projCtx := services.ProjectContext{
+		VisualStyle: func() string {
+			if project.VisualStyle != nil {
+				return *project.VisualStyle
+			}
+			return ""
+		}(),
+		FilmType: func() string {
+			if project.FilmType != nil {
+				return *project.FilmType
+			}
+			return ""
+		}(),
+		Resolution: func() string {
+			if project.Resolution != nil {
+				return *project.Resolution
+			}
+			return ""
+		}(),
+	}
+
+	promptCtx := services.PromptContext{
+		Scene: services.SceneSegment{
+			Title:            scene.Title,
+			Description:      scene.Description,
+			DurationEstimate: scene.DurationEstimate,
+			VoiceoverText:    scene.VoiceoverText,
+		},
+		Project:        projCtx,
+		Characters:     charCtxs,
+		PreviousPrompt: previousPrompt,
+	}
+
+	generated, err := h.AI.GenerateVeoPrompt(r.Context(), promptCtx)
 	if err != nil {
 		response.Error(w, models.NewUpstreamError("AI", err.Error()))
 		return
