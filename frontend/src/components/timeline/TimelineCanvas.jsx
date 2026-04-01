@@ -1,5 +1,6 @@
 import { useRef, useEffect, useCallback, useState } from 'react';
 import { useTimeline } from './TimelineContext';
+import { useTimelineInteractions } from './useTimelineInteractions';
 
 // ─── Layout Constants ────────────────────────────────────────────────────────
 const GUTTER_WIDTH = 100;      // left track-label area, px
@@ -78,15 +79,28 @@ export default function TimelineCanvas() {
   const animFrameRef = useRef(null);
   const dprRef = useRef(window.devicePixelRatio || 1);
 
-  const { edlState, selectedClipId, playheadPosition, zoom, setUiState } = useTimeline();
+  const { edlState, dispatch, selectedClipId, playheadPosition, zoom, activeTool, setUiState } = useTimeline();
 
   const [scrollOffset, setScrollOffset] = useState(0); // px horizontal scroll
   const [localZoom, setLocalZoom] = useState(zoom);    // px / second, local copy
   const [containerSize, setContainerSize] = useState({ width: 800, height: 400 });
-  const [hoveredX, setHoveredX] = useState(null);      // mouse x for trim handles
+  const [hoveredX, setHoveredX] = useState(null);      // mouse x for trim handle rendering
 
   // Keep localZoom in sync when context zoom changes externally
   useEffect(() => { setLocalZoom(zoom); }, [zoom]);
+
+  // ── Interaction hook (drag, trim, split, snapping, selection) ────────────
+  useTimelineInteractions({
+    canvasRef,
+    edlState,
+    dispatch,
+    zoom: localZoom,
+    scrollOffset,
+    playheadPosition,
+    activeTool,
+    setScrollOffset,
+    setUiState,
+  });
 
   // ── Resize Observer ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -423,7 +437,7 @@ export default function TimelineCanvas() {
     }
   }, [setUiState]);
 
-  // ── Mouse move handler (for trim handle hover) ───────────────────────────
+  // ── Mouse move handler: update hoveredX for trim handle rendering ─────────
   const onMouseMove = useCallback((e) => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -432,19 +446,6 @@ export default function TimelineCanvas() {
 
   const onMouseLeave = useCallback(() => setHoveredX(null), []);
 
-  // ── Click handler (playhead seek on ruler click) ─────────────────────────
-  const onMouseDown = useCallback((e) => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    if (y <= RULER_HEIGHT && x >= GUTTER_WIDTH) {
-      const seconds = (x - GUTTER_WIDTH + scrollOffset) / localZoom;
-      setUiState({ playheadPosition: Math.max(0, seconds) });
-    }
-  }, [scrollOffset, localZoom, setUiState]);
-
   return (
     <div ref={containerRef} className="w-full h-full relative overflow-hidden bg-gray-950">
       <canvas
@@ -452,7 +453,6 @@ export default function TimelineCanvas() {
         onWheel={onWheel}
         onMouseMove={onMouseMove}
         onMouseLeave={onMouseLeave}
-        onMouseDown={onMouseDown}
         style={{ display: 'block', cursor: 'default' }}
       />
     </div>
