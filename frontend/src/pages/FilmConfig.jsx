@@ -1,12 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { getProject, updateProject } from '../services/api'
 import { characterApi } from '../services/characterApi'
+import { audioApi } from '../services/audioApi'
 import { useProject } from '../store/ProjectContext'
 
 const FILM_TYPES = ['short_film', 'commercial', 'music_video', 'documentary', 'trailer']
 const STYLES = ['cinematic', 'anime', 'noir', 'documentary', 'fantasy', 'sci-fi']
 const RESOLUTIONS = ['720p', '1080p']
+const TRACK_TYPES = ['music', 'voiceover', 'sfx']
 
 const EMPTY_FORM = {
   name: '',
@@ -37,6 +39,15 @@ export default function FilmConfig() {
   const [formData, setFormData] = useState(EMPTY_FORM)
   const [formSaving, setFormSaving] = useState(false)
 
+  // Audio track state
+  const [audioTracks, setAudioTracks] = useState([])
+  const [audioLoading, setAudioLoading] = useState(false)
+  const [audioError, setAudioError] = useState(null)
+  const [audioUploading, setAudioUploading] = useState(false)
+  const [audioDragOver, setAudioDragOver] = useState(false)
+  const [newTrackType, setNewTrackType] = useState('music')
+  const audioInputRef = useRef(null)
+
   useEffect(() => {
     getProject(id).then((p) => {
       dispatch({ type: 'SET_PROJECT', payload: p })
@@ -46,7 +57,67 @@ export default function FilmConfig() {
       if (p.resolution) setResolution(p.resolution)
     })
     loadCharacters()
+    loadAudioTracks()
   }, [id, dispatch])
+
+  async function loadAudioTracks() {
+    setAudioLoading(true)
+    setAudioError(null)
+    try {
+      const data = await audioApi.list(id)
+      setAudioTracks(data || [])
+    } catch (err) {
+      setAudioError(err.message)
+    } finally {
+      setAudioLoading(false)
+    }
+  }
+
+  async function handleAudioUpload(file) {
+    if (!file) return
+    setAudioUploading(true)
+    setAudioError(null)
+    try {
+      await audioApi.upload(id, file, newTrackType, file.name)
+      await loadAudioTracks()
+    } catch (err) {
+      setAudioError(err.message)
+    } finally {
+      setAudioUploading(false)
+    }
+  }
+
+  async function handleAudioVolumeChange(trackId, volume) {
+    setAudioTracks((prev) =>
+      prev.map((t) => (t.id === trackId ? { ...t, volume: parseFloat(volume) } : t))
+    )
+    try {
+      await audioApi.update(trackId, { volume: parseFloat(volume) })
+    } catch (err) {
+      setAudioError(err.message)
+    }
+  }
+
+  async function handleAudioFadeChange(trackId, field, value) {
+    setAudioTracks((prev) =>
+      prev.map((t) => (t.id === trackId ? { ...t, [field]: parseFloat(value) || 0 } : t))
+    )
+    try {
+      await audioApi.update(trackId, { [field]: parseFloat(value) || 0 })
+    } catch (err) {
+      setAudioError(err.message)
+    }
+  }
+
+  async function handleAudioDelete(trackId) {
+    if (!window.confirm('Delete this audio track?')) return
+    try {
+      await audioApi.delete(trackId)
+      await loadAudioTracks()
+    } catch (err) {
+      setAudioError(err.message)
+    }
+  }
 
   async function loadCharacters() {
     setCharLoading(true)
@@ -329,6 +400,142 @@ export default function FilmConfig() {
               </button>
             </div>
           </form>
+        )}
+      </div>
+
+      {/* Audio Tracks Section */}
+      <div className="bg-gray-900 rounded-lg p-6 border border-gray-700 space-y-4">
+        <h3 className="text-lg font-semibold">Audio Tracks</h3>
+
+        {audioError && <p className="text-red-400 text-sm">{audioError}</p>}
+
+        {/* Upload zone */}
+        <div
+          onDragOver={(e) => { e.preventDefault(); setAudioDragOver(true) }}
+          onDragLeave={() => setAudioDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setAudioDragOver(false)
+            const file = e.dataTransfer.files[0]
+            if (file) handleAudioUpload(file)
+          }}
+          onClick={() => audioInputRef.current?.click()}
+          className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
+            audioDragOver ? 'border-blue-400 bg-blue-900/20' : 'border-gray-600 hover:border-gray-400'
+          }`}
+        >
+          <input
+            ref={audioInputRef}
+            type="file"
+            accept="audio/*"
+            className="hidden"
+            onChange={(e) => handleAudioUpload(e.target.files[0])}
+          />
+          <p className="text-gray-400 text-sm">
+            {audioUploading ? 'Uploading...' : 'Drop audio file here or click to browse'}
+          </p>
+          <p className="text-gray-600 text-xs mt-1">MP3, WAV, AAC, OGG supported</p>
+        </div>
+
+        {/* Track type selector */}
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-gray-400 shrink-0">Upload as:</span>
+          <div className="flex gap-2">
+            {TRACK_TYPES.map((t) => (
+              <button
+                key={t}
+                onClick={() => setNewTrackType(t)}
+                className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
+                  newTrackType === t
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Track list */}
+        {audioLoading ? (
+          <p className="text-gray-400 text-sm">Loading audio tracks...</p>
+        ) : audioTracks.length === 0 ? (
+          <p className="text-gray-500 text-sm">No audio tracks yet. Upload one above.</p>
+        ) : (
+          <div className="space-y-3">
+            {audioTracks.map((track) => (
+              <div key={track.id} className="bg-gray-800 rounded-lg p-4 border border-gray-700 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-medium text-white truncate text-sm">{track.display_name || track.file_name}</p>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="text-xs text-blue-400 bg-blue-900/30 px-2 py-0.5 rounded">
+                        {track.track_type}
+                      </span>
+                      {track.duration && (
+                        <span className="text-xs text-gray-500">{Math.round(track.duration)}s</span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => handleAudioDelete(track.id)}
+                    className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-xs shrink-0"
+                  >
+                    Delete
+                  </button>
+                </div>
+
+                {/* Volume slider */}
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs text-gray-400">
+                    <span>Volume</span>
+                    <span>{(track.volume ?? 1).toFixed(2)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={2}
+                    step={0.01}
+                    value={track.volume ?? 1}
+                    onChange={(e) => handleAudioVolumeChange(track.id, e.target.value)}
+                    className="w-full accent-blue-500"
+                  />
+                  <div className="flex justify-between text-xs text-gray-600">
+                    <span>0</span>
+                    <span>1</span>
+                    <span>2</span>
+                  </div>
+                </div>
+
+                {/* Fade in / out */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-gray-400 mb-1">Fade In (s)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.1}
+                      value={track.fade_in ?? 0}
+                      onChange={(e) => handleAudioFadeChange(track.id, 'fade_in', e.target.value)}
+                      className="w-full rounded bg-gray-700 border border-gray-600 px-2 py-1 text-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-400 mb-1">Fade Out (s)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.1}
+                      value={track.fade_out ?? 0}
+                      onChange={(e) => handleAudioFadeChange(track.id, 'fade_out', e.target.value)}
+                      className="w-full rounded bg-gray-700 border border-gray-600 px-2 py-1 text-white text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 
