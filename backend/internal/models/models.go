@@ -50,6 +50,7 @@ type Generation struct {
 	Status         string    `json:"status"`
 	VideoURL       *string   `json:"video_url,omitempty"`
 	RetryCount     int       `json:"retry_count"`
+	MaxRetries     int       `json:"max_retries"`
 	ErrorMessage   *string   `json:"error_message,omitempty"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
