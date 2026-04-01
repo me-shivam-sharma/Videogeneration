@@ -241,7 +241,7 @@ export default function GeneratePage() {
                 </div>
                 <div className="space-y-3">
                   <video
-                    src={gen.video_url}
+                    src={`/api/generations/${gen.id}/video`}
                     controls
                     className="rounded w-full"
                   />

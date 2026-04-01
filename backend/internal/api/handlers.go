@@ -30,8 +30,9 @@ type Handlers struct {
 	Veo         *services.VeoService
 	Assembler   *services.AssemblerService
 	Subtitles   *services.SubtitleService
-	Storage     storage.Provider
-	StoragePath string
+	Storage      storage.Provider
+	StoragePath  string
+	GeminiAPIKey string
 }
 
 // --- Projects ---

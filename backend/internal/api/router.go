@@ -46,6 +46,7 @@ func NewRouter(cfg *config.Config, h *Handlers) *chi.Mux {
 		r.Get("/projects/{id}/generation-status", h.GetProjectGenerationStatus)
 		r.Post("/generations/{id}/approve", h.ApproveGeneration)
 		r.Post("/generations/{id}/reject", h.RejectGeneration)
+		r.Get("/generations/{id}/video", h.ProxyVideo)
 
 		r.Post("/projects/{id}/characters", h.CreateCharacter)
 		r.Get("/projects/{id}/characters", h.ListCharacters)

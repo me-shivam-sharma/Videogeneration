@@ -274,9 +274,9 @@ function TimelinePageInner() {
         const map = {}
         const list = Array.isArray(generations) ? generations : Object.values(generations)
         list.forEach((gen) => {
-          if (gen.scene_id && gen.video_url) {
+          if (gen.scene_id && (gen.video_url || gen.id)) {
             if (!map[gen.scene_id] || gen.status === 'approved' || gen.status === 'completed') {
-              map[gen.scene_id] = gen.video_url
+              map[gen.scene_id] = `/api/generations/${gen.id}/video`
             }
           }
         })
