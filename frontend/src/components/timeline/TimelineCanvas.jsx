@@ -281,6 +281,88 @@ export default function TimelineCanvas() {
           ctx.restore();
         }
 
+        // ── Waveform rendering (audio clips with waveform_data) ──────────────
+        const isAudioTrack = track.key !== 'video' && track.key !== 'subtitle';
+        if (isAudioTrack && clip.waveform_data && Array.isArray(clip.waveform_data) && clip.waveform_data.length > 0 && clipW > 2) {
+          ctx.save();
+          // Clip drawing region to clip bounds
+          ctx.beginPath();
+          ctx.rect(Math.max(clipX, GUTTER_WIDTH), clipY, Math.min(clipX + clipW, W) - Math.max(clipX, GUTTER_WIDTH), clipH);
+          ctx.clip();
+
+          const peaks = clip.waveform_data;
+          const centerY = clipY + clipH / 2;
+          const maxPeakHeight = clipH / 2 - 2;
+
+          // Semi-transparent waveform color derived from track color
+          const hex = track.color.replace('#', '');
+          const r = parseInt(hex.slice(0, 2), 16);
+          const g = parseInt(hex.slice(2, 4), 16);
+          const b = parseInt(hex.slice(4, 6), 16);
+
+          ctx.strokeStyle = `rgba(${r},${g},${b},0.5)`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+
+          // Map the visible portion of the clip to the peaks array.
+          // peaks are evenly distributed over the clip's source duration.
+          const clipDuration = (clipEnd - clipStart);
+          // Number of canvas pixels this clip spans
+          const totalClipPx = clipW;
+
+          for (let px = 0; px < totalClipPx; px++) {
+            const canvasX = clipX + px;
+            if (canvasX < GUTTER_WIDTH || canvasX > W) continue;
+
+            // Fraction through the clip [0,1]
+            const fraction = px / totalClipPx;
+            // Map fraction to peaks index
+            const peakIdx = Math.min(peaks.length - 1, Math.floor(fraction * peaks.length));
+            const rawPeak = peaks[peakIdx];
+            // Normalize peak: assume 0-1 range; if larger scale it
+            const normalizedPeak = typeof rawPeak === 'number' ? Math.min(1, Math.abs(rawPeak)) : 0;
+            const peakHeight = normalizedPeak * maxPeakHeight;
+
+            ctx.moveTo(canvasX, centerY - peakHeight);
+            ctx.lineTo(canvasX, centerY + peakHeight);
+          }
+          ctx.stroke();
+
+          // ── Volume envelope overlay ─────────────────────────────────────
+          const keyframes = clip.volume_keyframes;
+          if (keyframes && Array.isArray(keyframes) && keyframes.length > 1) {
+            ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+
+            keyframes.forEach((kf, i) => {
+              // kf.time is relative to clip start (seconds); kf.value is 0-2
+              const kfTime = typeof kf.time === 'number' ? kf.time : 0;
+              const kfValue = typeof kf.value === 'number' ? kf.value : 1;
+              const kfX = clipX + (kfTime / clipDuration) * clipW;
+              // Map volume 0-2 to Y: volume=2 → top of clip, volume=0 → bottom
+              const kfY = clipY + clipH - (kfValue / 2) * clipH;
+              if (i === 0) ctx.moveTo(kfX, kfY);
+              else ctx.lineTo(kfX, kfY);
+            });
+            ctx.stroke();
+
+            // Draw keyframe circles
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            keyframes.forEach((kf) => {
+              const kfTime = typeof kf.time === 'number' ? kf.time : 0;
+              const kfValue = typeof kf.value === 'number' ? kf.value : 1;
+              const kfX = clipX + (kfTime / clipDuration) * clipW;
+              const kfY = clipY + clipH - (kfValue / 2) * clipH;
+              ctx.beginPath();
+              ctx.arc(kfX, kfY, 4, 0, Math.PI * 2);
+              ctx.fill();
+            });
+          }
+
+          ctx.restore();
+        }
+
         // Trim handles on hover (when mouse is near clip edges)
         if (hoveredX !== null) {
           const leftEdgeDist = Math.abs(hoveredX - clipX);
