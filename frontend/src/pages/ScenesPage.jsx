@@ -38,9 +38,28 @@ export default function ScenesPage() {
   const [sceneCharacters, setSceneCharacters] = useState({}) // sceneId -> Set of characterIds
   const [charPickerOpen, setCharPickerOpen] = useState({}) // sceneId -> bool
 
+  // Color grading + transitions panel state
+  const [gradingOpen, setGradingOpen] = useState({}) // sceneId -> bool
+  const [sceneSettings, setSceneSettings] = useState({}) // sceneId -> { transition_type, transition_duration, brightness, contrast, saturation, temperature }
+
   useEffect(() => {
     sceneApi.list(id)
-      .then(setScenes)
+      .then((data) => {
+        setScenes(data)
+        // Seed sceneSettings from loaded scene data
+        const initial = {}
+        for (const s of data) {
+          initial[s.id] = {
+            transition_type: s.transition_type ?? 'cut',
+            transition_duration: s.transition_duration ?? 0.5,
+            brightness: s.brightness ?? 0,
+            contrast: s.contrast ?? 1,
+            saturation: s.saturation ?? 1,
+            temperature: s.temperature ?? 0,
+          }
+        }
+        setSceneSettings(initial)
+      })
       .catch((err) => setError(err.message || 'Failed to load scenes'))
       .finally(() => setLoading(false))
   }, [id])
@@ -198,6 +217,24 @@ export default function ScenesPage() {
       await characterApi.setSceneCharacters(sceneId, ids)
     } catch (err) {
       setError(err.message || 'Failed to update scene characters')
+    }
+  }
+
+  // ---- Color grading + transitions ----
+
+  function getSceneSetting(sceneId, field, defaultValue) {
+    return sceneSettings[sceneId]?.[field] ?? defaultValue
+  }
+
+  async function handleSettingChange(sceneId, field, value) {
+    setSceneSettings((prev) => ({
+      ...prev,
+      [sceneId]: { ...(prev[sceneId] || {}), [field]: value },
+    }))
+    try {
+      await sceneApi.update(sceneId, { [field]: value })
+    } catch (err) {
+      setError(err.message || 'Failed to save setting')
     }
   }
 
@@ -415,6 +452,139 @@ export default function ScenesPage() {
                 )}
               </div>
             )}
+
+            {/* Color grading + transitions collapsible panel */}
+            <div className="border-t border-gray-700 pt-2">
+              <button
+                onClick={() => setGradingOpen((prev) => ({ ...prev, [scene.id]: !prev[scene.id] }))}
+                className="text-xs text-gray-400 hover:text-gray-200 flex items-center gap-1"
+              >
+                <span>{gradingOpen[scene.id] ? '▾' : '▸'}</span>
+                <span>Color Grading &amp; Transitions</span>
+              </button>
+
+              {gradingOpen[scene.id] && (
+                <div className="mt-3 space-y-4 bg-gray-800 rounded-lg p-4 border border-gray-700">
+                  {/* Transition settings */}
+                  <div className="space-y-2">
+                    <h5 className="text-xs font-semibold text-gray-300 uppercase tracking-wide">Transition (entering this scene)</h5>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs text-gray-400 mb-1">Type</label>
+                        <select
+                          value={getSceneSetting(scene.id, 'transition_type', 'cut')}
+                          onChange={(e) => handleSettingChange(scene.id, 'transition_type', e.target.value)}
+                          className="w-full rounded bg-gray-700 border border-gray-600 px-2 py-1 text-white text-xs"
+                        >
+                          {['cut', 'fade', 'dissolve', 'wipe_left', 'wipe_right', 'slide_left', 'slide_right', 'circle_open', 'circle_close'].map((v) => (
+                            <option key={v} value={v}>{v.replace('_', ' ')}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-400 mb-1">
+                          Duration (s): {Number(getSceneSetting(scene.id, 'transition_duration', 0.5)).toFixed(1)}
+                        </label>
+                        <input
+                          type="range"
+                          min={0.1}
+                          max={3}
+                          step={0.1}
+                          value={getSceneSetting(scene.id, 'transition_duration', 0.5)}
+                          onChange={(e) => handleSettingChange(scene.id, 'transition_duration', parseFloat(e.target.value))}
+                          className="w-full accent-blue-500"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Color grading sliders */}
+                  <div className="space-y-3">
+                    <h5 className="text-xs font-semibold text-gray-300 uppercase tracking-wide">Color Grading</h5>
+
+                    {/* Brightness */}
+                    <div>
+                      <div className="flex justify-between text-xs text-gray-400 mb-1">
+                        <span>Brightness</span>
+                        <span>{Number(getSceneSetting(scene.id, 'brightness', 0)).toFixed(2)}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-1}
+                        max={1}
+                        step={0.01}
+                        value={getSceneSetting(scene.id, 'brightness', 0)}
+                        onChange={(e) => handleSettingChange(scene.id, 'brightness', parseFloat(e.target.value))}
+                        className="w-full accent-yellow-400"
+                      />
+                      <div className="flex justify-between text-xs text-gray-600">
+                        <span>-1.0</span><span>0</span><span>1.0</span>
+                      </div>
+                    </div>
+
+                    {/* Contrast */}
+                    <div>
+                      <div className="flex justify-between text-xs text-gray-400 mb-1">
+                        <span>Contrast</span>
+                        <span>{Number(getSceneSetting(scene.id, 'contrast', 1)).toFixed(2)}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={2}
+                        step={0.01}
+                        value={getSceneSetting(scene.id, 'contrast', 1)}
+                        onChange={(e) => handleSettingChange(scene.id, 'contrast', parseFloat(e.target.value))}
+                        className="w-full accent-orange-400"
+                      />
+                      <div className="flex justify-between text-xs text-gray-600">
+                        <span>0</span><span>1.0</span><span>2.0</span>
+                      </div>
+                    </div>
+
+                    {/* Saturation */}
+                    <div>
+                      <div className="flex justify-between text-xs text-gray-400 mb-1">
+                        <span>Saturation</span>
+                        <span>{Number(getSceneSetting(scene.id, 'saturation', 1)).toFixed(2)}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={3}
+                        step={0.01}
+                        value={getSceneSetting(scene.id, 'saturation', 1)}
+                        onChange={(e) => handleSettingChange(scene.id, 'saturation', parseFloat(e.target.value))}
+                        className="w-full accent-green-400"
+                      />
+                      <div className="flex justify-between text-xs text-gray-600">
+                        <span>0</span><span>1.0</span><span>3.0</span>
+                      </div>
+                    </div>
+
+                    {/* Temperature */}
+                    <div>
+                      <div className="flex justify-between text-xs text-gray-400 mb-1">
+                        <span>Temperature</span>
+                        <span>{Number(getSceneSetting(scene.id, 'temperature', 0)).toFixed(2)}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-1}
+                        max={1}
+                        step={0.01}
+                        value={getSceneSetting(scene.id, 'temperature', 0)}
+                        onChange={(e) => handleSettingChange(scene.id, 'temperature', parseFloat(e.target.value))}
+                        className="w-full accent-blue-300"
+                      />
+                      <div className="flex justify-between text-xs text-gray-600">
+                        <span>Cool</span><span>Neutral</span><span>Warm</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
 
             {prompts[scene.id] && (
               <div className="rounded bg-gray-800 p-3 space-y-2">
