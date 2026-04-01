@@ -124,10 +124,10 @@ export default function ExportPage() {
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">Export</h2>
         <button
-          onClick={() => navigate(`/project/${id}/generate`)}
+          onClick={() => navigate(`/project/${id}/timeline`)}
           className="border border-gray-600 hover:border-gray-400 px-4 py-2 rounded text-sm"
         >
-          &larr; Back to Generation
+          &larr; Back to Timeline
         </button>
       </div>
 

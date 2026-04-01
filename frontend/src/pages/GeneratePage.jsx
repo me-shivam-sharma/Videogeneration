@@ -287,10 +287,10 @@ export default function GeneratePage() {
 
       {allDone && (
         <button
-          onClick={() => navigate(`/project/${id}/export`)}
+          onClick={() => navigate(`/project/${id}/timeline`)}
           className="rounded bg-green-600 hover:bg-green-700 px-6 py-2 font-medium"
         >
-          Proceed to Export &rarr;
+          Proceed to Timeline &rarr;
         </button>
       )}
     </div>
