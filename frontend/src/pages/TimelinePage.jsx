@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { timelineApi } from '../services/timelineApi'
 import { TimelineProvider, useTimeline } from '../components/timeline/TimelineContext'
 import TimelineCanvas from '../components/timeline/TimelineCanvas'
+import TransportControls from '../components/timeline/TransportControls'
+import InspectorPanel from '../components/timeline/InspectorPanel'
 
 function TimelinePageInner() {
   const { id } = useParams()
@@ -31,31 +33,19 @@ function TimelinePageInner() {
     <div className="flex flex-col bg-gray-950 text-white" style={{ height: 'calc(100vh - 73px)' }}>
 
       {/* Top bar: Transport Controls — 48px fixed */}
-      <div
-        className="flex items-center justify-between px-4 border-b border-gray-700 bg-gray-900 shrink-0"
-        style={{ height: '48px' }}
-      >
-        <div className="flex items-center gap-4">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Transport</span>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded bg-gray-800 border border-gray-700 flex items-center justify-center text-gray-500 text-xs">|&lt;</div>
-            <div className="w-7 h-7 rounded bg-gray-800 border border-gray-700 flex items-center justify-center text-gray-500 text-xs">&lt;</div>
-            <div className="w-8 h-8 rounded-full bg-blue-600 border border-blue-500 flex items-center justify-center text-white text-xs font-bold">▶</div>
-            <div className="w-7 h-7 rounded bg-gray-800 border border-gray-700 flex items-center justify-center text-gray-500 text-xs">&gt;</div>
-            <div className="w-7 h-7 rounded bg-gray-800 border border-gray-700 flex items-center justify-center text-gray-500 text-xs">&gt;|</div>
-          </div>
-          <span className="text-sm font-mono text-gray-300 ml-2">00:00:00:00</span>
-        </div>
-        <div className="flex items-center gap-3">
+      <div className="shrink-0 relative">
+        <TransportControls />
+        {/* Navigation shortcuts — overlaid at right edge */}
+        <div className="absolute right-3 top-0 h-full flex items-center gap-2 pointer-events-none">
           <button
             onClick={() => navigate(`/project/${id}/generate`)}
-            className="border border-gray-600 hover:border-gray-400 px-3 py-1 rounded text-xs text-gray-300 hover:text-white transition"
+            className="border border-gray-600 hover:border-gray-400 px-3 py-1 rounded text-xs text-gray-300 hover:text-white transition pointer-events-auto"
           >
             &larr; Generate
           </button>
           <button
             onClick={() => navigate(`/project/${id}/export`)}
-            className="bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded text-xs text-white font-medium transition"
+            className="bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded text-xs text-white font-medium transition pointer-events-auto"
           >
             Export &rarr;
           </button>
@@ -85,24 +75,20 @@ function TimelinePageInner() {
 
         {/* Inspector Panel */}
         <div className="flex flex-col bg-gray-900" style={{ width: '60%' }}>
-          <div className="px-3 py-2 border-b border-gray-700">
-            <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Inspector</span>
-          </div>
-          <div className="flex-1 flex items-center justify-center">
-            {loading ? (
+          {loading ? (
+            <div className="flex-1 flex items-center justify-center">
               <p className="text-gray-500 text-sm">Loading...</p>
-            ) : error ? (
+            </div>
+          ) : error ? (
+            <div className="flex-1 flex items-center justify-center">
               <div className="text-center space-y-2 px-6">
                 <p className="text-yellow-400 text-sm">{error}</p>
                 <p className="text-gray-500 text-xs">Timeline will be created when you add clips.</p>
               </div>
-            ) : (
-              <div className="text-center space-y-2">
-                <p className="text-gray-500 text-xs">InspectorPanel</p>
-                <p className="text-gray-600 text-xs">Select a clip to inspect</p>
-              </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <InspectorPanel />
+          )}
         </div>
       </div>
 
