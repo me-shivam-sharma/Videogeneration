@@ -69,6 +69,13 @@ func NewRouter(cfg *config.Config, h *Handlers) *chi.Mux {
 		r.Delete("/references/{id}", h.DeleteReference)
 
 		r.Post("/projects/{id}/luts", h.UploadLUT)
+
+		r.Post("/projects/{id}/assemble", h.StartAssembly)
+		r.Get("/projects/{id}/assemblies", h.ListAssemblies)
+		r.Get("/assemblies/{id}/status", h.GetAssemblyStatus)
+		r.Get("/assemblies/{id}/download", h.DownloadAssembly)
+		r.Get("/assemblies/{id}/subtitles", h.GetSubtitles)
+		r.Delete("/assemblies/{id}", h.DeleteAssembly)
 	})
 
 	return r

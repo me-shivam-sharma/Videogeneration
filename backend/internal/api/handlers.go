@@ -24,8 +24,11 @@ type Handlers struct {
 	Templates   *repository.TemplateRepo
 	Audio       *repository.AudioRepo
 	References  *repository.ReferenceRepo
+	Assemblies  *repository.AssemblyRepo
 	AI          services.AIProvider
 	Veo         *services.VeoService
+	Assembler   *services.AssemblerService
+	Subtitles   *services.SubtitleService
 	Storage     storage.Provider
 	StoragePath string
 }

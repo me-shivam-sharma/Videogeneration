@@ -65,7 +65,10 @@ func main() {
 	templateRepo := repository.NewTemplateRepo(pool)
 	audioRepo := repository.NewAudioRepo(pool)
 	referenceRepo := repository.NewReferenceRepo(pool)
+	assemblyRepo := repository.NewAssemblyRepo(pool)
 	store := storage.NewLocalStorage(cfg.StoragePath)
+	assemblerSvc := services.NewAssemblerService(cfg.StoragePath)
+	subtitleSvc := services.NewSubtitleService()
 
 	handlers := &api.Handlers{
 		Projects:    repository.NewProjectRepo(pool),
@@ -76,8 +79,11 @@ func main() {
 		Templates:   templateRepo,
 		Audio:       audioRepo,
 		References:  referenceRepo,
+		Assemblies:  assemblyRepo,
 		AI:          aiProvider,
 		Veo:         veo,
+		Assembler:   assemblerSvc,
+		Subtitles:   subtitleSvc,
 		Storage:     store,
 		StoragePath: cfg.StoragePath,
 	}
