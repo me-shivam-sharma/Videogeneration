@@ -55,6 +55,20 @@ type Generation struct {
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
+type Character struct {
+	ID                     uuid.UUID `json:"id"`
+	ProjectID              uuid.UUID `json:"project_id"`
+	Name                   string    `json:"name"`
+	Age                    *string   `json:"age,omitempty"`
+	Gender                 *string   `json:"gender,omitempty"`
+	PhysicalDescription    *string   `json:"physical_description,omitempty"`
+	Clothing               *string   `json:"clothing,omitempty"`
+	DistinguishingFeatures *string   `json:"distinguishing_features,omitempty"`
+	PersonalityNotes       *string   `json:"personality_notes,omitempty"`
+	CreatedAt              time.Time `json:"created_at"`
+	UpdatedAt              time.Time `json:"updated_at"`
+}
+
 const (
 	ProjectStatusDraft      = "draft"
 	ProjectStatusGenerating = "generating"
