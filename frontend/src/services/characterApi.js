@@ -22,4 +22,8 @@ export const characterApi = {
     body: JSON.stringify(data),
   }),
   delete: (id) => request(`/characters/${id}`, { method: 'DELETE' }),
+  setSceneCharacters: (sceneId, characterIds) => request(`/scenes/${sceneId}/characters`, {
+    method: 'PUT',
+    body: JSON.stringify({ character_ids: characterIds }),
+  }),
 };

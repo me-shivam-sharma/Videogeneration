@@ -613,8 +613,9 @@ func (h *Handlers) GenerateVideo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	gen, err := h.Generations.Create(r.Context(), &models.Generation{
-		SceneID:  prompt.SceneID,
-		PromptID: promptID,
+		SceneID:    prompt.SceneID,
+		PromptID:   promptID,
+		MaxRetries: 3,
 	})
 	if err != nil {
 		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})

@@ -3,8 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { sceneApi } from '../services/sceneApi'
 import { promptApi } from '../services/promptApi'
 import { templateApi } from '../services/templateApi'
+import { characterApi } from '../services/characterApi'
 
-const TEMPLATE_CATEGORIES = ['Camera', 'Lighting', 'Motion', 'Genre']
+const TEMPLATE_CATEGORIES = ['camera', 'lighting', 'motion', 'genre']
 
 export default function ScenesPage() {
   const { id } = useParams()
@@ -27,16 +28,27 @@ export default function ScenesPage() {
 
   // Template browser state
   const [templatePanelOpen, setTemplatePanelOpen] = useState(false)
-  const [activeCategory, setActiveCategory] = useState('Camera')
+  const [activeCategory, setActiveCategory] = useState('camera')
   const [templates, setTemplates] = useState([])
   const [templatesLoading, setTemplatesLoading] = useState(false)
   const [savingTemplate, setSavingTemplate] = useState({}) // sceneId -> bool
+
+  // Character picker state
+  const [projectCharacters, setProjectCharacters] = useState([])
+  const [sceneCharacters, setSceneCharacters] = useState({}) // sceneId -> Set of characterIds
+  const [charPickerOpen, setCharPickerOpen] = useState({}) // sceneId -> bool
 
   useEffect(() => {
     sceneApi.list(id)
       .then(setScenes)
       .catch((err) => setError(err.message || 'Failed to load scenes'))
       .finally(() => setLoading(false))
+  }, [id])
+
+  useEffect(() => {
+    characterApi.list(id)
+      .then(setProjectCharacters)
+      .catch(() => setProjectCharacters([]))
   }, [id])
 
   // Load templates when panel opens or category changes
@@ -157,7 +169,7 @@ export default function ScenesPage() {
       await templateApi.create(id, {
         name: `Scene prompt – ${new Date().toLocaleDateString()}`,
         template_text: prompt.prompt_text,
-        category: 'Camera',
+        category: 'camera',
       })
       // Refresh template list if panel open
       if (templatePanelOpen) {
@@ -168,6 +180,24 @@ export default function ScenesPage() {
       setError(err.message || 'Failed to save template')
     } finally {
       setSavingTemplate((prev) => ({ ...prev, [sceneId]: false }))
+    }
+  }
+
+  // ---- Character picker ----
+
+  async function handleToggleCharacter(sceneId, characterId) {
+    const current = sceneCharacters[sceneId] ? new Set(sceneCharacters[sceneId]) : new Set()
+    if (current.has(characterId)) {
+      current.delete(characterId)
+    } else {
+      current.add(characterId)
+    }
+    const ids = Array.from(current)
+    setSceneCharacters((prev) => ({ ...prev, [sceneId]: current }))
+    try {
+      await characterApi.setSceneCharacters(sceneId, ids)
+    } catch (err) {
+      setError(err.message || 'Failed to update scene characters')
     }
   }
 
@@ -354,6 +384,36 @@ export default function ScenesPage() {
 
             {scene.voiceover_text && (
               <p className="text-xs text-gray-500 italic">Voiceover: {scene.voiceover_text}</p>
+            )}
+
+            {/* Character picker */}
+            {projectCharacters.length > 0 && (
+              <div className="relative">
+                <button
+                  onClick={() => setCharPickerOpen((prev) => ({ ...prev, [scene.id]: !prev[scene.id] }))}
+                  className="text-xs border border-gray-600 hover:border-gray-400 rounded px-2 py-0.5 text-gray-300"
+                >
+                  Characters ({sceneCharacters[scene.id]?.size ?? 0}/{projectCharacters.length})
+                </button>
+                {charPickerOpen[scene.id] && (
+                  <div className="absolute z-10 mt-1 left-0 bg-gray-800 border border-gray-600 rounded shadow-lg p-2 space-y-1 min-w-40">
+                    {projectCharacters.map((char) => {
+                      const checked = sceneCharacters[scene.id]?.has(char.id) ?? false
+                      return (
+                        <label key={char.id} className="flex items-center gap-2 cursor-pointer text-xs text-gray-300 hover:text-white">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => handleToggleCharacter(scene.id, char.id)}
+                            className="accent-blue-500"
+                          />
+                          {char.name}
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             )}
 
             {prompts[scene.id] && (

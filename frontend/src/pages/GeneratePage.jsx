@@ -224,46 +224,60 @@ export default function GeneratePage() {
               </p>
             )}
 
-            {/* Success: video preview with approve / reject */}
+            {/* Success: side-by-side prompt text and video player */}
             {isSuccess && gen.video_url && (
-              <div className="space-y-3">
-                <video
-                  src={gen.video_url}
-                  controls
-                  className="rounded max-w-lg w-full"
-                />
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => handleApprove(gen.id, scene.id)}
-                    disabled={!!approving[gen.id] || gen.approved}
-                    className={`rounded px-4 py-1.5 text-sm font-medium disabled:opacity-50 ${
-                      gen.approved
-                        ? 'bg-green-700 cursor-default'
-                        : 'bg-green-600 hover:bg-green-700'
-                    }`}
-                  >
-                    {gen.approved ? 'Approved' : approving[gen.id] ? 'Approving...' : 'Approve'}
-                  </button>
-                  <button
-                    onClick={() => handleReject(gen.id, scene.id)}
-                    disabled={!!rejecting[gen.id] || gen.rejected}
-                    className={`rounded px-4 py-1.5 text-sm font-medium disabled:opacity-50 ${
-                      gen.rejected
-                        ? 'bg-red-800 cursor-default'
-                        : 'bg-red-600 hover:bg-red-700'
-                    }`}
-                  >
-                    {gen.rejected ? 'Rejected' : rejecting[gen.id] ? 'Rejecting...' : 'Reject'}
-                  </button>
-                  {gen.rejected && (
-                    <button
-                      onClick={() => handleRetry(scene)}
-                      disabled={retrying[scene.id]}
-                      className="rounded bg-orange-600 hover:bg-orange-700 disabled:opacity-50 px-4 py-1.5 text-sm font-medium"
-                    >
-                      {retrying[scene.id] ? 'Retrying...' : 'Regenerate'}
-                    </button>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-blue-400">Veo 3 Prompt</p>
+                  {prompts[scene.id]?.prompt_text && (
+                    <p className="text-sm text-gray-300">{prompts[scene.id].prompt_text}</p>
                   )}
+                  {prompts[scene.id]?.camera_direction && (
+                    <p className="text-xs text-gray-500">Camera: {prompts[scene.id].camera_direction}</p>
+                  )}
+                  {prompts[scene.id]?.lighting && (
+                    <p className="text-xs text-gray-500">Lighting: {prompts[scene.id].lighting}</p>
+                  )}
+                </div>
+                <div className="space-y-3">
+                  <video
+                    src={gen.video_url}
+                    controls
+                    className="rounded w-full"
+                  />
+                  <div className="flex gap-3">
+                    <button
+                      onClick={() => handleApprove(gen.id, scene.id)}
+                      disabled={!!approving[gen.id] || gen.approved}
+                      className={`rounded px-4 py-1.5 text-sm font-medium disabled:opacity-50 ${
+                        gen.approved
+                          ? 'bg-green-700 cursor-default'
+                          : 'bg-green-600 hover:bg-green-700'
+                      }`}
+                    >
+                      {gen.approved ? 'Approved' : approving[gen.id] ? 'Approving...' : 'Approve'}
+                    </button>
+                    <button
+                      onClick={() => handleReject(gen.id, scene.id)}
+                      disabled={!!rejecting[gen.id] || gen.rejected}
+                      className={`rounded px-4 py-1.5 text-sm font-medium disabled:opacity-50 ${
+                        gen.rejected
+                          ? 'bg-red-800 cursor-default'
+                          : 'bg-red-600 hover:bg-red-700'
+                      }`}
+                    >
+                      {gen.rejected ? 'Rejected' : rejecting[gen.id] ? 'Rejecting...' : 'Reject'}
+                    </button>
+                    {gen.rejected && (
+                      <button
+                        onClick={() => handleRetry(scene)}
+                        disabled={retrying[scene.id]}
+                        className="rounded bg-orange-600 hover:bg-orange-700 disabled:opacity-50 px-4 py-1.5 text-sm font-medium"
+                      >
+                        {retrying[scene.id] ? 'Retrying...' : 'Regenerate'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
