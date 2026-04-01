@@ -22,9 +22,12 @@ type Handlers struct {
 	Generations *repository.GenerationRepo
 	Characters  *repository.CharacterRepo
 	Templates   *repository.TemplateRepo
+	Audio       *repository.AudioRepo
+	References  *repository.ReferenceRepo
 	AI          services.AIProvider
 	Veo         *services.VeoService
 	Storage     storage.Provider
+	StoragePath string
 }
 
 // --- Projects ---
@@ -235,10 +238,17 @@ func (h *Handlers) ListScenes(w http.ResponseWriter, r *http.Request) {
 }
 
 type updateSceneReq struct {
-	Title            *string `json:"title,omitempty"`
-	Description      *string `json:"description,omitempty"`
-	DurationEstimate *int    `json:"duration_estimate,omitempty"`
-	VoiceoverText    *string `json:"voiceover_text,omitempty"`
+	Title              *string  `json:"title,omitempty"`
+	Description        *string  `json:"description,omitempty"`
+	DurationEstimate   *int     `json:"duration_estimate,omitempty"`
+	VoiceoverText      *string  `json:"voiceover_text,omitempty"`
+	TransitionType     *string  `json:"transition_type,omitempty"`
+	TransitionDuration *float64 `json:"transition_duration,omitempty"`
+	ColorBrightness    *float64 `json:"color_brightness,omitempty"`
+	ColorContrast      *float64 `json:"color_contrast,omitempty"`
+	ColorSaturation    *float64 `json:"color_saturation,omitempty"`
+	ColorTemperature   *float64 `json:"color_temperature,omitempty"`
+	LutFilePath        *string  `json:"lut_file_path,omitempty"`
 }
 
 func (h *Handlers) UpdateScene(w http.ResponseWriter, r *http.Request) {
@@ -263,6 +273,25 @@ func (h *Handlers) UpdateScene(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, models.NewBadRequestError("invalid JSON body"))
 		return
 	}
+
+	// Validate color ranges before applying.
+	if req.ColorBrightness != nil && (*req.ColorBrightness < -1.0 || *req.ColorBrightness > 1.0) {
+		response.Error(w, models.NewValidationError("INVALID_COLOR_BRIGHTNESS", "color_brightness must be between -1.0 and 1.0"))
+		return
+	}
+	if req.ColorContrast != nil && (*req.ColorContrast < 0.0 || *req.ColorContrast > 2.0) {
+		response.Error(w, models.NewValidationError("INVALID_COLOR_CONTRAST", "color_contrast must be between 0.0 and 2.0"))
+		return
+	}
+	if req.ColorSaturation != nil && (*req.ColorSaturation < 0.0 || *req.ColorSaturation > 3.0) {
+		response.Error(w, models.NewValidationError("INVALID_COLOR_SATURATION", "color_saturation must be between 0.0 and 3.0"))
+		return
+	}
+	if req.ColorTemperature != nil && (*req.ColorTemperature < -1.0 || *req.ColorTemperature > 1.0) {
+		response.Error(w, models.NewValidationError("INVALID_COLOR_TEMPERATURE", "color_temperature must be between -1.0 and 1.0"))
+		return
+	}
+
 	if req.Title != nil {
 		s.Title = *req.Title
 	}
@@ -274,6 +303,27 @@ func (h *Handlers) UpdateScene(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.VoiceoverText != nil {
 		s.VoiceoverText = *req.VoiceoverText
+	}
+	if req.TransitionType != nil {
+		s.TransitionType = *req.TransitionType
+	}
+	if req.TransitionDuration != nil {
+		s.TransitionDuration = *req.TransitionDuration
+	}
+	if req.ColorBrightness != nil {
+		s.ColorBrightness = *req.ColorBrightness
+	}
+	if req.ColorContrast != nil {
+		s.ColorContrast = *req.ColorContrast
+	}
+	if req.ColorSaturation != nil {
+		s.ColorSaturation = *req.ColorSaturation
+	}
+	if req.ColorTemperature != nil {
+		s.ColorTemperature = *req.ColorTemperature
+	}
+	if req.LutFilePath != nil {
+		s.LutFilePath = req.LutFilePath
 	}
 
 	if err := h.Scenes.Update(r.Context(), s); err != nil {

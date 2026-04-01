@@ -63,6 +63,8 @@ func main() {
 
 	characterRepo := repository.NewCharacterRepo(pool)
 	templateRepo := repository.NewTemplateRepo(pool)
+	audioRepo := repository.NewAudioRepo(pool)
+	referenceRepo := repository.NewReferenceRepo(pool)
 	store := storage.NewLocalStorage(cfg.StoragePath)
 
 	handlers := &api.Handlers{
@@ -72,9 +74,12 @@ func main() {
 		Generations: genRepo,
 		Characters:  characterRepo,
 		Templates:   templateRepo,
+		Audio:       audioRepo,
+		References:  referenceRepo,
 		AI:          aiProvider,
 		Veo:         veo,
 		Storage:     store,
+		StoragePath: cfg.StoragePath,
 	}
 
 	router := api.NewRouter(cfg, handlers)
