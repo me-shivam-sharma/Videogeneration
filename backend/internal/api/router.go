@@ -27,7 +27,10 @@ func NewRouter(cfg *config.Config, h *Handlers) *chi.Mux {
 		r.Post("/projects/{id}/segment", h.SegmentStory)
 
 		r.Get("/projects/{id}/scenes", h.ListScenes)
+		r.Put("/projects/{id}/scenes/reorder", h.ReorderScenes)
 		r.Put("/scenes/{id}", h.UpdateScene)
+		r.Post("/scenes/{id}/split", h.SplitScene)
+		r.Post("/scenes/{id}/merge", h.MergeScene)
 
 		r.Post("/scenes/{id}/generate-prompt", h.GeneratePrompt)
 		r.Get("/scenes/{id}/prompts", h.ListPromptsByScene)

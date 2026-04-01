@@ -19,6 +19,7 @@ type Handlers struct {
 	Prompts     *repository.PromptRepo
 	Generations *repository.GenerationRepo
 	Characters  *repository.CharacterRepo
+	Templates   *repository.TemplateRepo
 	AI          services.AIProvider
 	Veo         *services.VeoService
 }
@@ -277,6 +278,112 @@ func (h *Handlers) UpdateScene(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.JSON(w, http.StatusOK, s)
+}
+
+// --- Scene Reorder / Split / Merge ---
+
+type reorderScenesReq struct {
+	SceneIDs []string `json:"scene_ids"`
+}
+
+func (h *Handlers) ReorderScenes(w http.ResponseWriter, r *http.Request) {
+	projectID := chi.URLParam(r, "id")
+	if _, err := uuid.Parse(projectID); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid project ID"))
+		return
+	}
+
+	var req reorderScenesReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid JSON body"))
+		return
+	}
+	if len(req.SceneIDs) == 0 {
+		response.Error(w, models.NewValidationError("MISSING_FIELDS", "scene_ids must not be empty"))
+		return
+	}
+
+	if err := h.Scenes.Reorder(r.Context(), projectID, req.SceneIDs); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+
+	pid, _ := uuid.Parse(projectID)
+	scenes, err := h.Scenes.ListByProject(r.Context(), pid)
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	if scenes == nil {
+		scenes = []models.Scene{}
+	}
+	response.JSON(w, http.StatusOK, scenes)
+}
+
+type splitSceneReq struct {
+	SplitAt int `json:"split_at"`
+}
+
+func (h *Handlers) SplitScene(w http.ResponseWriter, r *http.Request) {
+	sceneID := chi.URLParam(r, "id")
+	if _, err := uuid.Parse(sceneID); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid scene ID"))
+		return
+	}
+
+	var req splitSceneReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid JSON body"))
+		return
+	}
+	if req.SplitAt <= 0 {
+		response.Error(w, models.NewValidationError("INVALID_SPLIT_AT", "split_at must be greater than 0"))
+		return
+	}
+
+	part1, part2, err := h.Scenes.Split(r.Context(), sceneID, req.SplitAt)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("scene"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, []*models.Scene{part1, part2})
+}
+
+type mergeSceneReq struct {
+	TargetSceneID string `json:"target_scene_id"`
+}
+
+func (h *Handlers) MergeScene(w http.ResponseWriter, r *http.Request) {
+	sceneID := chi.URLParam(r, "id")
+	if _, err := uuid.Parse(sceneID); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid scene ID"))
+		return
+	}
+
+	var req mergeSceneReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid JSON body"))
+		return
+	}
+	if req.TargetSceneID == "" {
+		response.Error(w, models.NewValidationError("MISSING_FIELDS", "target_scene_id must not be empty"))
+		return
+	}
+
+	merged, err := h.Scenes.Merge(r.Context(), sceneID, req.TargetSceneID)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("scene"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, merged)
 }
 
 // --- Prompts ---
