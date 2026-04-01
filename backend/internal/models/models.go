@@ -116,6 +116,14 @@ type ReferenceMaterial struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
+type TimelineState struct {
+	ID        uuid.UUID       `json:"id"`
+	ProjectID uuid.UUID       `json:"project_id"`
+	Version   int             `json:"version"`
+	State     json.RawMessage `json:"state"`
+	CreatedAt time.Time       `json:"created_at"`
+}
+
 type Assembly struct {
 	ID            uuid.UUID       `json:"id"`
 	ProjectID     uuid.UUID       `json:"project_id"`
