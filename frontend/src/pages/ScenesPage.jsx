@@ -1,0 +1,408 @@
+import { useEffect, useState, useRef } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { sceneApi } from '../services/sceneApi'
+import { promptApi } from '../services/promptApi'
+import { templateApi } from '../services/templateApi'
+
+const TEMPLATE_CATEGORIES = ['Camera', 'Lighting', 'Motion', 'Genre']
+
+export default function ScenesPage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const [scenes, setScenes] = useState([])
+  const [prompts, setPrompts] = useState({}) // sceneId -> prompt
+  const [generating, setGenerating] = useState({}) // sceneId -> bool
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  // Drag-and-drop state
+  const dragIndexRef = useRef(null)
+  const [dragOverIndex, setDragOverIndex] = useState(null)
+
+  // Split / merge UI state
+  const [splitTarget, setSplitTarget] = useState(null) // sceneId
+  const [splitValue, setSplitValue] = useState('')
+  const [splitLoading, setSplitLoading] = useState(false)
+  const [mergeLoading, setMergeLoading] = useState({}) // sceneId -> bool
+
+  // Template browser state
+  const [templatePanelOpen, setTemplatePanelOpen] = useState(false)
+  const [activeCategory, setActiveCategory] = useState('Camera')
+  const [templates, setTemplates] = useState([])
+  const [templatesLoading, setTemplatesLoading] = useState(false)
+  const [savingTemplate, setSavingTemplate] = useState({}) // sceneId -> bool
+
+  useEffect(() => {
+    sceneApi.list(id)
+      .then(setScenes)
+      .catch((err) => setError(err.message || 'Failed to load scenes'))
+      .finally(() => setLoading(false))
+  }, [id])
+
+  // Load templates when panel opens or category changes
+  useEffect(() => {
+    if (!templatePanelOpen) return
+    setTemplatesLoading(true)
+    templateApi.list({ category: activeCategory })
+      .then(setTemplates)
+      .catch(() => setTemplates([]))
+      .finally(() => setTemplatesLoading(false))
+  }, [templatePanelOpen, activeCategory])
+
+  // ---- Prompt generation ----
+
+  async function handleGeneratePrompt(sceneId) {
+    setGenerating((prev) => ({ ...prev, [sceneId]: true }))
+    setError(null)
+    try {
+      const prompt = await promptApi.generate(sceneId)
+      setPrompts((prev) => ({ ...prev, [sceneId]: prompt }))
+    } catch (err) {
+      setError(err.message || 'Failed to generate prompt')
+    } finally {
+      setGenerating((prev) => ({ ...prev, [sceneId]: false }))
+    }
+  }
+
+  // ---- Drag-and-drop reorder ----
+
+  function handleDragStart(e, index) {
+    dragIndexRef.current = index
+    e.dataTransfer.effectAllowed = 'move'
+  }
+
+  function handleDragOver(e, index) {
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    setDragOverIndex(index)
+  }
+
+  function handleDragLeave() {
+    setDragOverIndex(null)
+  }
+
+  async function handleDrop(e, dropIndex) {
+    e.preventDefault()
+    setDragOverIndex(null)
+    const dragIndex = dragIndexRef.current
+    if (dragIndex === null || dragIndex === dropIndex) return
+
+    const reordered = [...scenes]
+    const [moved] = reordered.splice(dragIndex, 1)
+    reordered.splice(dropIndex, 0, moved)
+    setScenes(reordered)
+    dragIndexRef.current = null
+
+    try {
+      await sceneApi.reorder(id, reordered.map((s) => s.id))
+    } catch (err) {
+      setError(err.message || 'Failed to save new order')
+      // Revert on failure
+      sceneApi.list(id).then(setScenes).catch(() => {})
+    }
+  }
+
+  function handleDragEnd() {
+    dragIndexRef.current = null
+    setDragOverIndex(null)
+  }
+
+  // ---- Split ----
+
+  function openSplit(sceneId, description) {
+    setSplitTarget(sceneId)
+    setSplitValue(String(Math.floor((description || '').length / 2)))
+  }
+
+  async function handleSplit() {
+    if (!splitTarget) return
+    setSplitLoading(true)
+    setError(null)
+    try {
+      await sceneApi.split(splitTarget, parseInt(splitValue, 10))
+      const updated = await sceneApi.list(id)
+      setScenes(updated)
+      setSplitTarget(null)
+      setSplitValue('')
+    } catch (err) {
+      setError(err.message || 'Failed to split scene')
+    } finally {
+      setSplitLoading(false)
+    }
+  }
+
+  // ---- Merge ----
+
+  async function handleMerge(sceneId, targetSceneId) {
+    setMergeLoading((prev) => ({ ...prev, [sceneId]: true }))
+    setError(null)
+    try {
+      await sceneApi.merge(sceneId, targetSceneId)
+      const updated = await sceneApi.list(id)
+      setScenes(updated)
+    } catch (err) {
+      setError(err.message || 'Failed to merge scenes')
+    } finally {
+      setMergeLoading((prev) => ({ ...prev, [sceneId]: false }))
+    }
+  }
+
+  // ---- Save as template ----
+
+  async function handleSaveAsTemplate(sceneId) {
+    const prompt = prompts[sceneId]
+    if (!prompt) return
+    setSavingTemplate((prev) => ({ ...prev, [sceneId]: true }))
+    try {
+      await templateApi.create(id, {
+        name: `Scene prompt – ${new Date().toLocaleDateString()}`,
+        template_text: prompt.prompt_text,
+        category: 'Camera',
+      })
+      // Refresh template list if panel open
+      if (templatePanelOpen) {
+        const updated = await templateApi.list({ category: activeCategory })
+        setTemplates(updated)
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to save template')
+    } finally {
+      setSavingTemplate((prev) => ({ ...prev, [sceneId]: false }))
+    }
+  }
+
+  function allPromptsReady() {
+    return scenes.length > 0 && scenes.every((s) => prompts[s.id])
+  }
+
+  if (loading) return <p className="text-gray-400">Loading scenes...</p>
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold">Scenes &amp; Prompts</h2>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setTemplatePanelOpen((v) => !v)}
+            className="border border-gray-600 hover:border-gray-400 px-4 py-2 rounded text-sm"
+          >
+            {templatePanelOpen ? 'Hide Templates' : 'Prompt Templates'}
+          </button>
+          <button
+            onClick={() => navigate(`/project/${id}/config`)}
+            className="border border-gray-600 hover:border-gray-400 px-4 py-2 rounded text-sm"
+          >
+            &larr; Back to Config
+          </button>
+        </div>
+      </div>
+
+      {error && <p className="text-red-400 text-sm">{error}</p>}
+
+      {/* Template browser panel */}
+      {templatePanelOpen && (
+        <div className="rounded bg-gray-900 border border-gray-700 p-4 space-y-3">
+          <h3 className="font-semibold text-sm text-gray-200">Prompt Templates</h3>
+
+          {/* Category tabs */}
+          <div className="flex gap-2 flex-wrap">
+            {TEMPLATE_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setActiveCategory(cat)}
+                className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
+                  activeCategory === cat
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {/* Template cards */}
+          {templatesLoading ? (
+            <p className="text-gray-500 text-sm">Loading templates...</p>
+          ) : templates.length === 0 ? (
+            <p className="text-gray-500 text-sm">No templates in this category yet.</p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {templates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  className="rounded bg-gray-800 border border-gray-700 p-3 space-y-1"
+                >
+                  <p className="text-xs font-medium text-gray-200 truncate">{tpl.name}</p>
+                  <p className="text-xs text-gray-400 line-clamp-2">{tpl.template_text}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Empty state */}
+      {scenes.length === 0 && (
+        <div className="rounded bg-gray-900 border border-gray-700 p-6 text-center text-gray-400">
+          <p>No scenes found. Go back to your story and segment it first.</p>
+          <button
+            onClick={() => navigate(`/project/${id}/story`)}
+            className="mt-3 text-blue-400 hover:underline text-sm"
+          >
+            Go to Story
+          </button>
+        </div>
+      )}
+
+      {/* Split modal */}
+      {splitTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="bg-gray-900 border border-gray-700 rounded-lg p-6 w-80 space-y-4 shadow-xl">
+            <h4 className="font-semibold">Split Scene</h4>
+            <p className="text-sm text-gray-400">
+              Enter the character index in the description where you want to split the scene.
+            </p>
+            <input
+              type="number"
+              min={1}
+              value={splitValue}
+              onChange={(e) => setSplitValue(e.target.value)}
+              className="w-full rounded bg-gray-800 border border-gray-600 px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+              placeholder="Character index"
+            />
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => { setSplitTarget(null); setSplitValue('') }}
+                className="px-3 py-1.5 rounded text-sm border border-gray-600 hover:border-gray-400"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSplit}
+                disabled={splitLoading || !splitValue}
+                className="px-3 py-1.5 rounded text-sm bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+              >
+                {splitLoading ? 'Splitting...' : 'Split'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Scene cards with drag-and-drop */}
+      {scenes.map((scene, index) => (
+        <div key={scene.id}>
+          <div
+            draggable
+            onDragStart={(e) => handleDragStart(e, index)}
+            onDragOver={(e) => handleDragOver(e, index)}
+            onDragLeave={handleDragLeave}
+            onDrop={(e) => handleDrop(e, index)}
+            onDragEnd={handleDragEnd}
+            className={`rounded bg-gray-900 border p-4 space-y-3 transition-colors ${
+              dragOverIndex === index
+                ? 'border-blue-500 bg-gray-800'
+                : 'border-gray-700'
+            }`}
+          >
+            <div className="flex justify-between items-start gap-4">
+              <div className="flex items-start gap-2">
+                {/* Drag handle */}
+                <span
+                  className="text-gray-500 cursor-grab active:cursor-grabbing select-none pt-0.5 text-lg leading-none"
+                  title="Drag to reorder"
+                >
+                  &#9776;
+                </span>
+                <div>
+                  <h3 className="font-semibold">
+                    {scene.order_index}. {scene.title}
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-0.5">~{scene.duration_estimate}s</p>
+                </div>
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex items-center gap-2 shrink-0">
+                {/* Split button */}
+                <button
+                  title="Split scene"
+                  onClick={() => openSplit(scene.id, scene.description)}
+                  className="rounded border border-gray-600 hover:border-gray-400 px-2 py-1 text-sm"
+                >
+                  &#9986;
+                </button>
+
+                {/* Generate prompt button */}
+                <button
+                  onClick={() => handleGeneratePrompt(scene.id)}
+                  disabled={generating[scene.id]}
+                  className="rounded bg-purple-600 hover:bg-purple-700 disabled:opacity-50 px-3 py-1 text-sm"
+                >
+                  {generating[scene.id]
+                    ? 'Generating...'
+                    : prompts[scene.id]
+                    ? 'Regenerate'
+                    : 'Generate Prompt'}
+                </button>
+              </div>
+            </div>
+
+            <p className="text-sm text-gray-300">{scene.description}</p>
+
+            {scene.voiceover_text && (
+              <p className="text-xs text-gray-500 italic">Voiceover: {scene.voiceover_text}</p>
+            )}
+
+            {prompts[scene.id] && (
+              <div className="rounded bg-gray-800 p-3 space-y-2">
+                <p className="text-xs font-medium text-blue-400">Veo 3 Prompt:</p>
+                <p className="text-sm text-gray-300">{prompts[scene.id].prompt_text}</p>
+                {prompts[scene.id].camera_direction && (
+                  <p className="text-xs text-gray-500">Camera: {prompts[scene.id].camera_direction}</p>
+                )}
+                {prompts[scene.id].lighting && (
+                  <p className="text-xs text-gray-500">Lighting: {prompts[scene.id].lighting}</p>
+                )}
+                {/* Save as template button */}
+                <button
+                  onClick={() => handleSaveAsTemplate(scene.id)}
+                  disabled={savingTemplate[scene.id]}
+                  className="text-xs text-gray-400 hover:text-gray-200 disabled:opacity-50 border border-gray-600 hover:border-gray-400 rounded px-2 py-0.5 mt-1"
+                >
+                  {savingTemplate[scene.id] ? 'Saving...' : 'Save as Template'}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Merge button between adjacent cards */}
+          {index < scenes.length - 1 && (
+            <div className="flex justify-center my-1">
+              <button
+                onClick={() => handleMerge(scene.id, scenes[index + 1].id)}
+                disabled={!!mergeLoading[scene.id]}
+                title={`Merge with scene ${index + 2}`}
+                className="text-xs text-gray-500 hover:text-gray-300 disabled:opacity-50 border border-gray-700 hover:border-gray-500 rounded px-3 py-0.5"
+              >
+                {mergeLoading[scene.id] ? 'Merging...' : '&#8597; Merge with next'}
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+
+      {scenes.length > 0 && (
+        <button
+          onClick={() => navigate(`/project/${id}/generate`)}
+          disabled={!allPromptsReady()}
+          className="rounded bg-green-600 hover:bg-green-700 disabled:opacity-50 px-6 py-2 font-medium"
+        >
+          {allPromptsReady() ? 'Generate Videos \u2192' : `Generate all ${scenes.length} prompts first`}
+        </button>
+      )}
+    </div>
+  )
+}
