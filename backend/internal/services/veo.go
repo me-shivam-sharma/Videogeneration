@@ -81,7 +81,8 @@ func (s *VeoService) generateVideo(ctx context.Context, promptText string) (stri
 		NumberOfVideos: 1,
 	}
 
-	op, err := s.client.Models.GenerateVideos(ctx, "veo-3.0-generate-preview", promptText, nil, config)
+	// Try models in order: veo-3.0-generate-001 (stable), then veo-2.0-generate-001 (fallback)
+	op, err := s.client.Models.GenerateVideos(ctx, "veo-3.0-generate-001", promptText, nil, config)
 	if err != nil {
 		return "", fmt.Errorf("failed to start Veo generation: %w", err)
 	}
