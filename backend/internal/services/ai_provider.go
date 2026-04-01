@@ -34,6 +34,13 @@ type GeneratedPrompt struct {
 	Lighting        string `json:"lighting"`
 }
 
+// TemplateContext carries a prompt template for use in generation.
+type TemplateContext struct {
+	Category     string
+	Name         string
+	TemplateText string
+}
+
 // PromptContext holds all context needed to generate a rich Veo 3 prompt.
 type PromptContext struct {
 	Scene             SceneSegment
@@ -41,6 +48,7 @@ type PromptContext struct {
 	Characters        []CharacterContext
 	PreviousPrompt    *string
 	ContinuitySummary *string
+	Templates         []TemplateContext
 }
 
 // ProjectContext carries film configuration fields from models.Project.

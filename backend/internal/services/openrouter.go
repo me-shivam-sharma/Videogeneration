@@ -157,6 +157,14 @@ func (s *OpenRouterService) GenerateVeoPrompt(ctx context.Context, promptCtx Pro
 		sb.WriteString("Maintain visual continuity with the above.\n\n")
 	}
 
+	if len(promptCtx.Templates) > 0 {
+		sb.WriteString("AVAILABLE PROMPT PATTERNS (select and adapt the most appropriate):\n")
+		for _, t := range promptCtx.Templates {
+			sb.WriteString(fmt.Sprintf("- [%s] %s: %s\n", t.Category, t.Name, t.TemplateText))
+		}
+		sb.WriteString("\n")
+	}
+
 	if promptCtx.Project.FilmType != "" {
 		sb.WriteString(fmt.Sprintf("Film type: %s\n", promptCtx.Project.FilmType))
 	}

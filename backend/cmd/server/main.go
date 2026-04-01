@@ -61,6 +61,7 @@ func main() {
 	}
 
 	characterRepo := repository.NewCharacterRepo(pool)
+	templateRepo := repository.NewTemplateRepo(pool)
 
 	handlers := &api.Handlers{
 		Projects:    repository.NewProjectRepo(pool),
@@ -68,6 +69,7 @@ func main() {
 		Prompts:     repository.NewPromptRepo(pool),
 		Generations: genRepo,
 		Characters:  characterRepo,
+		Templates:   templateRepo,
 		AI:          aiProvider,
 		Veo:         veo,
 	}

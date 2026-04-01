@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -483,6 +484,21 @@ func (h *Handlers) GeneratePrompt(w http.ResponseWriter, r *http.Request) {
 		}(),
 	}
 
+	// Fetch relevant templates (built-in + project-specific).
+	projectIDStr := project.ID.String()
+	rawTemplates, err := h.Templates.List(r.Context(), "", projectIDStr, nil)
+	if err != nil {
+		rawTemplates = nil // non-fatal; proceed without templates
+	}
+	tmplCtxs := make([]services.TemplateContext, 0, len(rawTemplates))
+	for _, t := range rawTemplates {
+		tmplCtxs = append(tmplCtxs, services.TemplateContext{
+			Category:     t.Category,
+			Name:         t.Name,
+			TemplateText: t.TemplateText,
+		})
+	}
+
 	promptCtx := services.PromptContext{
 		Scene: services.SceneSegment{
 			Title:            scene.Title,
@@ -493,6 +509,7 @@ func (h *Handlers) GeneratePrompt(w http.ResponseWriter, r *http.Request) {
 		Project:        projCtx,
 		Characters:     charCtxs,
 		PreviousPrompt: previousPrompt,
+		Templates:      tmplCtxs,
 	}
 
 	generated, err := h.AI.GenerateVeoPrompt(r.Context(), promptCtx)
@@ -888,4 +905,154 @@ func (h *Handlers) SetSceneCharacters(w http.ResponseWriter, r *http.Request) {
 		characters = []models.Character{}
 	}
 	response.JSON(w, http.StatusOK, characters)
+}
+
+// --- Prompt Templates ---
+
+func (h *Handlers) ListTemplates(w http.ResponseWriter, r *http.Request) {
+	category := r.URL.Query().Get("category")
+	projectID := r.URL.Query().Get("project_id")
+	tagsParam := r.URL.Query().Get("tags")
+
+	var tags []string
+	if tagsParam != "" {
+		for _, t := range splitComma(tagsParam) {
+			if t != "" {
+				tags = append(tags, t)
+			}
+		}
+	}
+
+	templates, err := h.Templates.List(r.Context(), category, projectID, tags)
+	if err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	if templates == nil {
+		templates = []models.PromptTemplate{}
+	}
+	response.JSON(w, http.StatusOK, templates)
+}
+
+type createTemplateReq struct {
+	Category     string   `json:"category"`
+	Name         string   `json:"name"`
+	TemplateText string   `json:"template_text"`
+	Tags         []string `json:"tags"`
+}
+
+func (h *Handlers) CreateTemplate(w http.ResponseWriter, r *http.Request) {
+	projectID := chi.URLParam(r, "id")
+	if _, err := uuid.Parse(projectID); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid project ID"))
+		return
+	}
+
+	var req createTemplateReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid JSON body"))
+		return
+	}
+	if req.Category == "" || req.Name == "" || req.TemplateText == "" {
+		response.Error(w, models.NewValidationError("MISSING_FIELDS", "category, name, and template_text are required"))
+		return
+	}
+
+	t := &models.PromptTemplate{
+		Category:     req.Category,
+		Name:         req.Name,
+		TemplateText: req.TemplateText,
+		Tags:         req.Tags,
+		IsBuiltin:    false,
+		ProjectID:    &projectID,
+	}
+	if err := h.Templates.Create(r.Context(), t); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.Created(w, t)
+}
+
+type updateTemplateReq struct {
+	Category     *string  `json:"category,omitempty"`
+	Name         *string  `json:"name,omitempty"`
+	TemplateText *string  `json:"template_text,omitempty"`
+	Tags         []string `json:"tags,omitempty"`
+}
+
+func (h *Handlers) UpdateTemplate(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+
+	t, err := h.Templates.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("prompt template"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	if t.IsBuiltin {
+		response.Error(w, &models.AppError{Code: "FORBIDDEN", Message: "cannot modify built-in templates", Status: 403})
+		return
+	}
+
+	var req updateTemplateReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, models.NewBadRequestError("invalid JSON body"))
+		return
+	}
+	if req.Category != nil {
+		t.Category = *req.Category
+	}
+	if req.Name != nil {
+		t.Name = *req.Name
+	}
+	if req.TemplateText != nil {
+		t.TemplateText = *req.TemplateText
+	}
+	if req.Tags != nil {
+		t.Tags = req.Tags
+	}
+
+	if err := h.Templates.Update(r.Context(), t); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, t)
+}
+
+func (h *Handlers) DeleteTemplate(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+
+	t, err := h.Templates.GetByID(r.Context(), id)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			response.Error(w, models.NewNotFoundError("prompt template"))
+			return
+		}
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	if t.IsBuiltin {
+		response.Error(w, &models.AppError{Code: "FORBIDDEN", Message: "cannot delete built-in templates", Status: 403})
+		return
+	}
+
+	if err := h.Templates.Delete(r.Context(), id); err != nil {
+		response.Error(w, &models.AppError{Code: "DB_ERROR", Message: err.Error(), Status: 500})
+		return
+	}
+	response.JSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+func splitComma(s string) []string {
+	parts := strings.Split(s, ",")
+	result := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if t := strings.TrimSpace(p); t != "" {
+			result = append(result, t)
+		}
+	}
+	return result
 }

@@ -48,6 +48,11 @@ func NewRouter(cfg *config.Config, h *Handlers) *chi.Mux {
 		r.Put("/characters/{id}", h.UpdateCharacter)
 		r.Delete("/characters/{id}", h.DeleteCharacter)
 		r.Put("/scenes/{id}/characters", h.SetSceneCharacters)
+
+		r.Get("/prompt-templates", h.ListTemplates)
+		r.Post("/projects/{id}/prompt-templates", h.CreateTemplate)
+		r.Put("/prompt-templates/{id}", h.UpdateTemplate)
+		r.Delete("/prompt-templates/{id}", h.DeleteTemplate)
 	})
 
 	return r
