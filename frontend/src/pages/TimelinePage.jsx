@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { timelineApi } from '../services/timelineApi'
+import { generationApi } from '../services/generationApi'
 import { TimelineProvider, useTimeline } from '../components/timeline/TimelineContext'
 import TimelineCanvas from '../components/timeline/TimelineCanvas'
 import TransportControls from '../components/timeline/TransportControls'
 import InspectorPanel from '../components/timeline/InspectorPanel'
+import PreviewPanel from '../components/timeline/PreviewPanel'
 
 function TimelinePageInner() {
   const { id } = useParams()
@@ -13,6 +15,8 @@ function TimelinePageInner() {
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  // Map of scene_id → video URL, populated by fetching generation status
+  const [videoUrlMap, setVideoUrlMap] = useState({})
 
   useEffect(() => {
     async function load() {
@@ -28,6 +32,32 @@ function TimelinePageInner() {
     }
     load()
   }, [id, dispatch])
+
+  // Fetch generation data to build scene_id → video URL mapping for the preview
+  useEffect(() => {
+    if (!id) return
+    async function loadGenerations() {
+      try {
+        const generations = await generationApi.batchStatus(id)
+        if (!generations) return
+        // Build { [scene_id]: video_url } from the latest approved/completed generation per scene
+        const map = {}
+        const list = Array.isArray(generations) ? generations : Object.values(generations)
+        list.forEach((gen) => {
+          if (gen.scene_id && gen.video_url) {
+            // Prefer completed/approved generations; last write wins for same scene
+            if (!map[gen.scene_id] || gen.status === 'approved' || gen.status === 'completed') {
+              map[gen.scene_id] = gen.video_url
+            }
+          }
+        })
+        setVideoUrlMap(map)
+      } catch (_err) {
+        // Non-fatal — preview will show placeholder
+      }
+    }
+    loadGenerations()
+  }, [id])
 
   return (
     <div className="flex flex-col bg-gray-950 text-white" style={{ height: 'calc(100vh - 73px)' }}>
@@ -55,20 +85,17 @@ function TimelinePageInner() {
       {/* Middle zone: Preview (left 40%) + Inspector (right 60%) — ~300px height */}
       <div className="flex shrink-0 border-b border-gray-700" style={{ height: '300px' }}>
         {/* Preview Panel */}
-        <div className="flex flex-col bg-gray-900 border-r border-gray-700" style={{ width: '40%' }}>
-          <div className="px-3 py-2 border-b border-gray-700">
+        <div className="flex flex-col bg-black border-r border-gray-700 overflow-hidden" style={{ width: '40%' }}>
+          <div className="px-3 py-2 border-b border-gray-700 bg-gray-900 shrink-0">
             <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Preview</span>
           </div>
-          <div className="flex-1 flex items-center justify-center">
+          <div className="flex-1 min-h-0">
             {loading ? (
-              <p className="text-gray-500 text-sm">Loading...</p>
-            ) : (
-              <div className="text-center space-y-2">
-                <div className="w-48 h-27 rounded bg-gray-800 border border-gray-700 flex items-center justify-center" style={{ height: '108px' }}>
-                  <span className="text-gray-600 text-xs">Video Preview</span>
-                </div>
-                <p className="text-xs text-gray-500">PreviewPanel</p>
+              <div className="w-full h-full flex items-center justify-center">
+                <p className="text-gray-500 text-sm">Loading...</p>
               </div>
+            ) : (
+              <PreviewPanel videoUrlMap={videoUrlMap} />
             )}
           </div>
         </div>
