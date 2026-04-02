@@ -6,14 +6,16 @@ import ScenesPage from './pages/ScenesPage'
 import GeneratePage from './pages/GeneratePage'
 import TimelinePage from './pages/TimelinePage'
 import ExportPage from './pages/ExportPage'
+import SettingsPanel from './components/SettingsPanel'
 
 export default function App() {
   return (
     <div className="min-h-screen bg-gray-950 text-white">
-      <header className="border-b border-gray-800 px-6 py-4">
+      <header className="border-b border-gray-800 px-6 py-4 flex items-center justify-between">
         <Link to="/" className="text-xl font-bold hover:text-blue-400 transition">
           Veo 3 Film Generator
         </Link>
+        <SettingsPanel />
       </header>
       <main className="mx-auto max-w-5xl px-6 py-8">
         <Routes>

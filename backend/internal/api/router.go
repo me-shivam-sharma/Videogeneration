@@ -23,6 +23,9 @@ func NewRouter(cfg *config.Config, h *Handlers) *chi.Mux {
 	r.Handle("/media/*", http.StripPrefix("/media/", http.FileServer(http.Dir(cfg.StoragePath))))
 
 	r.Route("/api", func(r chi.Router) {
+		r.Get("/settings", h.GetSettings)
+		r.Put("/settings", h.UpdateSettings)
+
 		r.Post("/projects", h.CreateProject)
 		r.Get("/projects", h.ListProjects)
 		r.Get("/projects/{id}", h.GetProject)

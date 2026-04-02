@@ -86,9 +86,13 @@ func main() {
 		Veo:         veo,
 		Assembler:   assemblerSvc,
 		Subtitles:   subtitleSvc,
-		Storage:      store,
-		StoragePath:  cfg.StoragePath,
-		GeminiAPIKey: cfg.GeminiAPIKey,
+		Storage:          store,
+		StoragePath:      cfg.StoragePath,
+		GeminiAPIKey:     cfg.GeminiAPIKey,
+		LLMProvider:      cfg.AIProvider,
+		OpenRouterAPIKey: cfg.OpenRouterAPIKey,
+		OpenRouterModel:  cfg.OpenRouterModel,
+		VeoAPIKey:        cfg.GeminiAPIKey, // default: same key for Veo
 	}
 
 	router := api.NewRouter(cfg, handlers)

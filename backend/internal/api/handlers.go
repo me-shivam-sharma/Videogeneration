@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -33,6 +34,28 @@ type Handlers struct {
 	Storage      storage.Provider
 	StoragePath  string
 	GeminiAPIKey string
+
+	// Mutex for hot-swapping AI/Veo at runtime
+	mu sync.RWMutex
+
+	// Current config (for settings panel)
+	LLMProvider       string // "gemini" or "openrouter"
+	OpenRouterAPIKey  string
+	OpenRouterModel   string
+	VeoAPIKey         string
+}
+
+// Thread-safe accessors
+func (h *Handlers) GetAI() services.AIProvider {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.AI
+}
+
+func (h *Handlers) GetVeo() *services.VeoService {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.Veo
 }
 
 // --- Projects ---
@@ -171,7 +194,7 @@ func (h *Handlers) AnalyzeStory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	analysis, err := h.AI.AnalyzeStory(r.Context(), p.StoryText)
+	analysis, err := h.GetAI().AnalyzeStory(r.Context(), p.StoryText)
 	if err != nil {
 		response.Error(w, models.NewUpstreamError("AI", err.Error()))
 		return
@@ -196,7 +219,7 @@ func (h *Handlers) SegmentStory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	segments, err := h.AI.SegmentStory(r.Context(), p.StoryText)
+	segments, err := h.GetAI().SegmentStory(r.Context(), p.StoryText)
 	if err != nil {
 		response.Error(w, models.NewUpstreamError("AI", err.Error()))
 		return
@@ -569,7 +592,7 @@ func (h *Handlers) GeneratePrompt(w http.ResponseWriter, r *http.Request) {
 		Templates:      tmplCtxs,
 	}
 
-	generated, err := h.AI.GenerateVeoPrompt(r.Context(), promptCtx)
+	generated, err := h.GetAI().GenerateVeoPrompt(r.Context(), promptCtx)
 	if err != nil {
 		response.Error(w, models.NewUpstreamError("AI", err.Error()))
 		return
@@ -680,7 +703,7 @@ func (h *Handlers) GenerateVideo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Start async video generation
-	go h.Veo.StartGeneration(gen, prompt.PromptText)
+	go h.GetVeo().StartGeneration(gen, prompt.PromptText)
 
 	response.Created(w, gen)
 }
