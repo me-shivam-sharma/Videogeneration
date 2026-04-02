@@ -242,6 +242,12 @@ export default function ScenesPage() {
     return scenes.length > 0 && scenes.every((s) => prompts[s.id])
   }
 
+  function anyPromptsReady() {
+    return scenes.length > 0 && scenes.some((s) => prompts[s.id])
+  }
+
+  const promptCount = scenes.filter((s) => prompts[s.id]).length
+
   if (loading) return <p className="text-gray-400">Loading scenes...</p>
 
   return (
@@ -625,13 +631,18 @@ export default function ScenesPage() {
       ))}
 
       {scenes.length > 0 && (
-        <button
-          onClick={() => navigate(`/project/${id}/generate`)}
-          disabled={!allPromptsReady()}
-          className="rounded bg-green-600 hover:bg-green-700 disabled:opacity-50 px-6 py-2 font-medium"
-        >
-          {allPromptsReady() ? 'Generate Videos \u2192' : `Generate all ${scenes.length} prompts first`}
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => navigate(`/project/${id}/generate`)}
+            disabled={!anyPromptsReady()}
+            className="rounded bg-green-600 hover:bg-green-700 disabled:opacity-50 px-6 py-2 font-medium"
+          >
+            Generate Videos ({promptCount}/{scenes.length} scenes ready) &rarr;
+          </button>
+          {!allPromptsReady() && anyPromptsReady() && (
+            <span className="text-xs text-gray-500">You can generate videos for scenes that have prompts. Others can be added later.</span>
+          )}
+        </div>
       )}
     </div>
   )
