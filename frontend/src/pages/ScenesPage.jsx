@@ -82,6 +82,9 @@ export default function ScenesPage() {
 
   // ---- Prompt generation ----
 
+  const [bulkGenerating, setBulkGenerating] = useState(false)
+  const [bulkProgress, setBulkProgress] = useState({ done: 0, total: 0 })
+
   async function handleGeneratePrompt(sceneId) {
     setGenerating((prev) => ({ ...prev, [sceneId]: true }))
     setError(null)
@@ -93,6 +96,27 @@ export default function ScenesPage() {
     } finally {
       setGenerating((prev) => ({ ...prev, [sceneId]: false }))
     }
+  }
+
+  async function handleGenerateAllPrompts() {
+    const missing = scenes.filter((s) => !prompts[s.id])
+    if (missing.length === 0) return
+    setBulkGenerating(true)
+    setBulkProgress({ done: 0, total: missing.length })
+    setError(null)
+    for (const scene of missing) {
+      setGenerating((prev) => ({ ...prev, [scene.id]: true }))
+      try {
+        const prompt = await promptApi.generate(scene.id)
+        setPrompts((prev) => ({ ...prev, [scene.id]: prompt }))
+      } catch (err) {
+        setError((prev) => (prev ? prev + '; ' : '') + `Scene "${scene.title}": ${err.message}`)
+      } finally {
+        setGenerating((prev) => ({ ...prev, [scene.id]: false }))
+        setBulkProgress((prev) => ({ ...prev, done: prev.done + 1 }))
+      }
+    }
+    setBulkGenerating(false)
   }
 
   // ---- Drag-and-drop reorder ----
@@ -631,17 +655,50 @@ export default function ScenesPage() {
       ))}
 
       {scenes.length > 0 && (
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate(`/project/${id}/generate`)}
-            disabled={!anyPromptsReady()}
-            className="rounded bg-green-600 hover:bg-green-700 disabled:opacity-50 px-6 py-2 font-medium"
-          >
-            Generate Videos ({promptCount}/{scenes.length} scenes ready) &rarr;
-          </button>
-          {!allPromptsReady() && anyPromptsReady() && (
-            <span className="text-xs text-gray-500">You can generate videos for scenes that have prompts. Others can be added later.</span>
-          )}
+        <div className="rounded bg-gray-900 border border-gray-700 p-4 space-y-3">
+          {/* Progress indicator */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-medium text-gray-200">
+                {promptCount} of {scenes.length} prompts ready
+              </span>
+              <div className="w-40 h-2 bg-gray-700 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-green-500 rounded-full transition-all duration-300"
+                  style={{ width: `${scenes.length > 0 ? (promptCount / scenes.length) * 100 : 0}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Bulk generate button */}
+            {!allPromptsReady() && (
+              <button
+                onClick={handleGenerateAllPrompts}
+                disabled={bulkGenerating}
+                className="rounded bg-purple-600 hover:bg-purple-700 disabled:opacity-50 px-4 py-1.5 text-sm font-medium"
+              >
+                {bulkGenerating
+                  ? `Generating ${bulkProgress.done}/${bulkProgress.total}...`
+                  : `Generate All Missing Prompts (${scenes.length - promptCount})`}
+              </button>
+            )}
+          </div>
+
+          {/* Continue button — always enabled */}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate(`/project/${id}/generate`)}
+              className="rounded bg-green-600 hover:bg-green-700 px-6 py-2 font-medium"
+            >
+              Continue to Generate &rarr;
+            </button>
+            {promptCount === 0 && (
+              <span className="text-xs text-gray-500">Scenes without prompts can generate prompt + video in one click on the next page.</span>
+            )}
+            {promptCount > 0 && !allPromptsReady() && (
+              <span className="text-xs text-gray-500">{promptCount} scenes ready. Others can generate prompt + video on the next page.</span>
+            )}
+          </div>
         </div>
       )}
     </div>

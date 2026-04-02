@@ -87,10 +87,13 @@ export default function GeneratePage() {
     }
   }, [generations, id])
 
+  const [generatingPrompt, setGeneratingPrompt] = useState({}) // sceneId -> bool
+
   async function handleGenerate(scene) {
     const prompt = prompts[scene.id]
     if (!prompt) {
-      setError(`No prompt for scene "${scene.title}". Go back to Scenes page.`)
+      // No prompt yet — generate prompt first, then video in one flow
+      await handleGeneratePromptAndVideo(scene)
       return
     }
     setError(null)
@@ -99,6 +102,25 @@ export default function GeneratePage() {
       setGenerations((prev) => ({ ...prev, [scene.id]: gen }))
     } catch (err) {
       setError(err.message || 'Failed to start video generation')
+    }
+  }
+
+  async function handleGeneratePromptAndVideo(scene) {
+    setGeneratingPrompt((prev) => ({ ...prev, [scene.id]: true }))
+    setError(null)
+    try {
+      // Step 1: Generate prompt
+      const scenePrompts = await promptApi.generate(scene.id)
+      const prompt = scenePrompts
+      setPrompts((prev) => ({ ...prev, [scene.id]: prompt }))
+
+      // Step 2: Generate video with the new prompt
+      const gen = await generationApi.generateVideo(prompt.id)
+      setGenerations((prev) => ({ ...prev, [scene.id]: gen }))
+    } catch (err) {
+      setError(err.message || 'Failed to generate prompt + video')
+    } finally {
+      setGeneratingPrompt((prev) => ({ ...prev, [scene.id]: false }))
     }
   }
 
@@ -183,13 +205,21 @@ export default function GeneratePage() {
               </h3>
               <div className="flex items-center gap-2">
                 {gen && <StatusBadge status={gen.status} />}
-                {!gen && (
+                {!gen && hasPrompt && (
                   <button
                     onClick={() => handleGenerate(scene)}
-                    disabled={!hasPrompt}
-                    className="rounded bg-blue-600 hover:bg-blue-700 disabled:opacity-50 px-3 py-1 text-sm"
+                    className="rounded bg-blue-600 hover:bg-blue-700 px-3 py-1 text-sm"
                   >
-                    {hasPrompt ? 'Generate' : 'No prompt'}
+                    Generate
+                  </button>
+                )}
+                {!gen && !hasPrompt && (
+                  <button
+                    onClick={() => handleGeneratePromptAndVideo(scene)}
+                    disabled={generatingPrompt[scene.id]}
+                    className="rounded bg-purple-600 hover:bg-purple-700 disabled:opacity-50 px-3 py-1 text-sm"
+                  >
+                    {generatingPrompt[scene.id] ? 'Generating prompt...' : 'Generate Prompt + Video'}
                   </button>
                 )}
                 {/* Manual retry button for failed generations */}
@@ -285,14 +315,28 @@ export default function GeneratePage() {
         )
       })}
 
-      {allDone && (
+      {/* Progress + navigation — always visible */}
+      <div className="rounded bg-gray-900 border border-gray-700 p-4 space-y-3">
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-gray-300">
+            {Object.values(generations).filter((g) => g.status === 'success').length} of {scenes.length} videos generated
+          </span>
+          <div className="w-40 h-2 bg-gray-700 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-green-500 rounded-full transition-all duration-300"
+              style={{
+                width: `${scenes.length > 0 ? (Object.values(generations).filter((g) => g.status === 'success').length / scenes.length) * 100 : 0}%`,
+              }}
+            />
+          </div>
+        </div>
         <button
           onClick={() => navigate(`/project/${id}/timeline`)}
           className="rounded bg-green-600 hover:bg-green-700 px-6 py-2 font-medium"
         >
-          Proceed to Timeline &rarr;
+          Continue to Timeline &rarr;
         </button>
-      )}
+      </div>
     </div>
   )
 }
