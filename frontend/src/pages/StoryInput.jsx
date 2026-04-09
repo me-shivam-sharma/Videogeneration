@@ -4,6 +4,8 @@ import { getProject, updateProject, analyzeStory } from '../services/api'
 import { sceneApi } from '../services/sceneApi'
 import { referenceApi } from '../services/referenceApi'
 import { useProject } from '../store/ProjectContext'
+import { Sparkles, Scissors, CheckCircle2, XCircle, Upload, Trash2 } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 
 export default function StoryInput() {
   const { id } = useParams()
@@ -107,57 +109,146 @@ export default function StoryInput() {
     }
   }
 
+  const qualityColor = analysis
+    ? analysis.quality === 'high'
+      ? '#22C55E'
+      : analysis.quality === 'medium'
+        ? '#EAB308'
+        : '#EF4444'
+    : '#666666'
+
+  const qualityPercent = analysis
+    ? analysis.quality === 'high'
+      ? 100
+      : analysis.quality === 'medium'
+        ? 60
+        : 30
+    : 0
+
   return (
-    <div className="max-w-3xl space-y-6">
-      <h2 className="text-2xl font-bold">Story Input</h2>
-      <textarea
-        className="w-full rounded bg-gray-900 border border-gray-700 px-4 py-3 h-60 focus:outline-none focus:border-blue-500"
-        value={story}
-        onChange={(e) => setStory(e.target.value)}
-        placeholder="Write or paste your story..."
-      />
+    <div className="max-w-3xl mx-auto space-y-8 py-8">
+      {/* Page header */}
+      <div>
+        <h2 className="text-3xl font-bold text-[#F5F5F5] tracking-tight">Story Input</h2>
+        <p className="text-[#A0A0A0] mt-1 text-sm">Write your narrative and let AI break it into filmable scenes.</p>
+      </div>
+
+      {/* Focus Mode Story Editor */}
+      <div className="space-y-2">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-[#666666]">
+          Story
+        </label>
+        <div className="relative">
+          <textarea
+            className="w-full min-h-[300px] bg-[#0F0F0F] border border-[#2A2A2A] rounded-xl px-5 py-4 text-[#F5F5F5] text-base leading-relaxed placeholder-[#666666] resize-y transition-all duration-200 focus:outline-none focus:border-[#6366F1] focus:shadow-[0_0_20px_rgba(99,102,241,0.1)]"
+            value={story}
+            onChange={(e) => setStory(e.target.value)}
+            placeholder="Write or paste your story..."
+          />
+          <span className="absolute bottom-3 right-4 text-xs text-[#666666] font-mono select-none">
+            {story.length} chars
+          </span>
+        </div>
+      </div>
+
+      {/* Action Buttons */}
       <div className="flex gap-3">
         <button
           onClick={handleAnalyze}
           disabled={analyzing || segmenting || story.length < 50}
-          className="bg-purple-600 hover:bg-purple-700 disabled:opacity-50 px-6 py-2 rounded font-medium"
+          className="inline-flex items-center gap-2 bg-[#222222] border border-[#2A2A2A] hover:border-[#3A3A3A] disabled:opacity-40 px-6 py-2.5 rounded-lg font-medium text-[#F5F5F5] transition-all duration-200 cursor-pointer disabled:cursor-not-allowed"
         >
+          <Sparkles size={16} />
           {analyzing ? 'Analyzing...' : 'Analyze Story'}
         </button>
         <button
           onClick={handleSegment}
           disabled={segmenting || analyzing || story.length < 50}
-          className="bg-green-600 hover:bg-green-700 disabled:opacity-50 px-6 py-2 rounded font-medium"
+          className="inline-flex items-center gap-2 bg-[#6366F1] hover:bg-[#818CF8] disabled:opacity-40 px-6 py-2.5 rounded-lg font-medium text-white shadow-[0_0_20px_rgba(99,102,241,0.15)] transition-all duration-200 cursor-pointer disabled:cursor-not-allowed"
         >
+          <Scissors size={16} />
           {segmenting ? 'Segmenting...' : 'Segment into Scenes'}
         </button>
       </div>
 
-      {analysis && (
-        <div className="bg-gray-900 border border-gray-700 rounded p-4 space-y-2">
-          <div className="flex items-center gap-2">
-            <span className={analysis.is_valid ? 'text-green-400' : 'text-red-400'}>
-              {analysis.is_valid ? 'Valid' : 'Needs work'}
-            </span>
-            <span className="text-gray-400">Quality: {analysis.quality}</span>
-            <span className="text-gray-400">~{analysis.estimated_scene_count} scenes</span>
-          </div>
-          {analysis.suggestions?.length > 0 && (
-            <ul className="text-sm text-gray-300 list-disc ml-4">
-              {analysis.suggestions.map((s, i) => (
-                <li key={i}>{s}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      {/* Analysis Results */}
+      <AnimatePresence>
+        {analysis && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.35, ease: 'easeOut' }}
+            className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-6 space-y-5"
+          >
+            {/* Valid / Invalid indicator */}
+            <div className="flex items-center gap-3">
+              {analysis.is_valid ? (
+                <CheckCircle2 size={28} className="text-[#22C55E] shrink-0" />
+              ) : (
+                <XCircle size={28} className="text-[#EF4444] shrink-0" />
+              )}
+              <span className="text-lg font-semibold text-[#F5F5F5]">
+                {analysis.is_valid ? 'Story is valid' : 'Story needs work'}
+              </span>
+            </div>
+
+            {/* Quality gauge + Scene count row */}
+            <div className="grid grid-cols-2 gap-6">
+              {/* Quality gauge */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#666666]">Quality</span>
+                  <span className="text-xs font-medium capitalize" style={{ color: qualityColor }}>
+                    {analysis.quality}
+                  </span>
+                </div>
+                <div className="h-2 bg-[#1A1A1A] rounded-full overflow-hidden">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${qualityPercent}%` }}
+                    transition={{ duration: 0.6, ease: 'easeOut' }}
+                    className="h-full rounded-full"
+                    style={{ backgroundColor: qualityColor }}
+                  />
+                </div>
+              </div>
+
+              {/* Scene count */}
+              <div className="text-center">
+                <p className="text-3xl font-bold text-[#F5F5F5] font-mono">{analysis.estimated_scene_count}</p>
+                <p className="text-xs text-[#666666] uppercase tracking-wider mt-1">estimated scenes</p>
+              </div>
+            </div>
+
+            {/* Suggestions chips */}
+            {analysis.suggestions?.length > 0 && (
+              <div className="space-y-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#666666]">Suggestions</span>
+                <div className="flex flex-wrap gap-2">
+                  {analysis.suggestions.map((s, i) => (
+                    <span
+                      key={i}
+                      className="inline-block bg-[#222222] border border-[#2A2A2A] text-[#A0A0A0] text-xs px-3 py-1.5 rounded-full"
+                    >
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Reference Materials Section */}
-      <div className="bg-gray-900 rounded-lg p-6 border border-gray-700 space-y-4">
-        <h3 className="text-lg font-semibold">Reference Materials</h3>
-        <p className="text-gray-500 text-sm">Upload images, PDFs, or scripts to provide visual or narrative references.</p>
+      <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6 space-y-4">
+        <div>
+          <h3 className="text-lg font-semibold text-[#F5F5F5]">Reference Materials</h3>
+          <p className="text-[#666666] text-sm mt-1">Upload images, PDFs, or scripts to provide visual or narrative references.</p>
+        </div>
 
-        {refError && <p className="text-red-400 text-sm">{refError}</p>}
+        {refError && <p className="text-[#EF4444] text-sm">{refError}</p>}
 
         {/* Upload zone */}
         <div
@@ -170,8 +261,10 @@ export default function StoryInput() {
             if (file) handleRefUpload(file)
           }}
           onClick={() => refInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-            refDragOver ? 'border-blue-400 bg-blue-900/20' : 'border-gray-600 hover:border-gray-400'
+          className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all duration-200 ${
+            refDragOver
+              ? 'border-[#6366F1] bg-[#6366F1]/5'
+              : 'border-[#2A2A2A] hover:border-[#3A3A3A]'
           }`}
         >
           <input
@@ -181,35 +274,37 @@ export default function StoryInput() {
             className="hidden"
             onChange={(e) => handleRefUpload(e.target.files[0])}
           />
-          <p className="text-gray-400 text-sm">
+          <Upload size={24} className="mx-auto mb-2 text-[#666666]" />
+          <p className="text-[#A0A0A0] text-sm">
             {refUploading ? 'Uploading...' : 'Drop file here or click to browse'}
           </p>
-          <p className="text-gray-600 text-xs mt-1">Images, PDFs, scripts supported</p>
+          <p className="text-[#666666] text-xs mt-1">Images, PDFs, scripts supported</p>
         </div>
 
         {/* File list */}
         {refLoading ? (
-          <p className="text-gray-400 text-sm">Loading references...</p>
+          <p className="text-[#A0A0A0] text-sm">Loading references...</p>
         ) : references.length === 0 ? (
-          <p className="text-gray-500 text-sm">No reference files yet.</p>
+          <p className="text-[#666666] text-sm">No reference files yet.</p>
         ) : (
           <div className="space-y-2">
             {references.map((ref) => {
               const typeLabel = getFileTypeLabel(ref.file_name || ref.filename)
               return (
-                <div key={ref.id} className="bg-gray-800 rounded-lg p-4 border border-gray-700 space-y-2">
+                <div key={ref.id} className="bg-[#1A1A1A] rounded-lg p-4 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex items-center gap-2">
-                      <span className="text-xs text-purple-400 bg-purple-900/30 px-2 py-0.5 rounded shrink-0">
+                      <span className="text-xs bg-[#6366F1]/10 text-[#818CF8] px-2 py-0.5 rounded font-medium shrink-0">
                         {typeLabel}
                       </span>
-                      <p className="text-sm text-white truncate">{ref.file_name || ref.filename || ref.display_name}</p>
+                      <p className="text-sm text-[#F5F5F5] truncate">{ref.file_name || ref.filename || ref.display_name}</p>
                     </div>
                     <button
                       onClick={() => handleRefDelete(ref.id)}
-                      className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-xs shrink-0"
+                      className="text-[#666666] hover:text-[#EF4444] transition-colors duration-150 p-1 shrink-0"
+                      title="Delete"
                     >
-                      Delete
+                      <Trash2 size={16} />
                     </button>
                   </div>
                   <input
@@ -219,7 +314,7 @@ export default function StoryInput() {
                     onChange={(e) =>
                       setRefDescriptions((prev) => ({ ...prev, [ref.id]: e.target.value }))
                     }
-                    className="w-full rounded bg-gray-700 border border-gray-600 px-2 py-1 text-white text-xs"
+                    className="w-full rounded-lg bg-[#0F0F0F] border border-[#2A2A2A] px-3 py-1.5 text-[#F5F5F5] text-xs placeholder-[#666666] focus:outline-none focus:border-[#6366F1] transition-colors duration-200"
                   />
                 </div>
               )
