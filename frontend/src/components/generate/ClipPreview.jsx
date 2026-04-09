@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Plus, RefreshCw, CheckCircle2 } from 'lucide-react'
 import { timelineApi } from '../../services/timelineApi'
 import { generationApi } from '../../services/generationApi'
 
@@ -24,47 +25,46 @@ export default function ClipPreview({ projectId, scene, generation, alreadyOnTim
 
   return (
     <div className="space-y-3">
-      <video
-        src={`/api/generations/${generation.id}/video`}
-        controls
-        className="rounded w-full bg-black"
-      />
+      <div className="rounded-xl bg-black overflow-hidden">
+        <video
+          src={`/api/generations/${generation.id}/video`}
+          controls
+          className="w-full"
+        />
+      </div>
       <div className="flex items-center gap-3">
         {!alreadyOnTimeline ? (
           <>
             <button
               onClick={handleAddToTimeline}
               disabled={adding}
-              className="flex items-center gap-1.5 rounded bg-green-600 hover:bg-green-700 disabled:opacity-50 px-4 py-1.5 text-sm font-medium"
+              className="flex items-center gap-1.5 rounded-lg bg-[#22C55E] hover:bg-[#22C55E]/80 disabled:opacity-50 px-4 py-2 text-sm font-medium text-white transition-all"
             >
               {adding ? (
                 'Adding...'
               ) : (
                 <>
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                  </svg>
+                  <Plus className="w-4 h-4" />
                   Add to Timeline
                 </>
               )}
             </button>
             <button
               onClick={onRegenerate}
-              className="rounded border border-gray-600 hover:border-orange-500 hover:text-orange-400 px-4 py-1.5 text-sm"
+              className="flex items-center gap-1.5 rounded-lg border border-[#2A2A2A] hover:border-[#EAB308] text-[#A0A0A0] hover:text-[#EAB308] px-4 py-2 text-sm transition-all"
             >
+              <RefreshCw className="w-4 h-4" />
               Regenerate
             </button>
           </>
         ) : (
-          <span className="flex items-center gap-1.5 text-green-400 text-sm font-medium">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
+          <span className="flex items-center gap-1.5 text-[#22C55E] text-sm font-medium">
+            <CheckCircle2 className="w-4 h-4" />
             Added to Timeline
           </span>
         )}
       </div>
-      {error && <p className="text-red-400 text-xs">{error}</p>}
+      {error && <p className="text-[#EF4444] text-xs">{error}</p>}
     </div>
   )
 }

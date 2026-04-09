@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { Camera, Sun } from 'lucide-react'
 import { promptApi } from '../../services/promptApi'
 
 export default function InlinePromptEditor({ prompt, onUpdate }) {
@@ -59,70 +60,82 @@ export default function InlinePromptEditor({ prompt, onUpdate }) {
     return (
       <div
         onClick={() => setEditing(true)}
-        className="cursor-pointer rounded border border-transparent hover:border-gray-600 p-2 -m-2 transition group"
+        className="cursor-pointer rounded-lg border border-[#2A2A2A] hover:border-[#3A3A3A] p-3 transition-all group"
       >
-        <p className="text-sm text-gray-300 leading-relaxed">
-          {prompt.prompt_text || <span className="text-gray-600 italic">Click to add prompt text...</span>}
-          <span className="ml-2 text-gray-600 text-xs opacity-0 group-hover:opacity-100 transition">
+        <p className="text-sm text-[#A0A0A0] leading-relaxed">
+          {prompt.prompt_text || <span className="text-[#444444] italic">Click to add prompt text...</span>}
+          <span className="ml-2 text-[#444444] text-xs opacity-0 group-hover:opacity-100 transition-opacity">
             click to edit
           </span>
         </p>
         {prompt.camera_direction && (
-          <p className="text-xs text-gray-500 mt-1">Camera: {prompt.camera_direction}</p>
+          <p className="text-xs text-[#666666] mt-1.5 flex items-center gap-1.5">
+            <Camera className="w-3 h-3 text-[#666666]" />
+            {prompt.camera_direction}
+          </p>
         )}
         {prompt.lighting && (
-          <p className="text-xs text-gray-500">Lighting: {prompt.lighting}</p>
+          <p className="text-xs text-[#666666] mt-0.5 flex items-center gap-1.5">
+            <Sun className="w-3 h-3 text-[#666666]" />
+            {prompt.lighting}
+          </p>
         )}
       </div>
     )
   }
 
   return (
-    <div className="space-y-2" onKeyDown={handleKeyDown}>
-      <label className="text-xs font-medium text-blue-400">Prompt Text</label>
+    <div className="space-y-3" onKeyDown={handleKeyDown}>
+      <label className="text-xs font-medium text-[#818CF8]">Prompt Text</label>
       <textarea
         ref={textareaRef}
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={5}
-        className="w-full rounded bg-gray-800 border border-gray-600 focus:border-blue-500 px-3 py-2 text-sm text-gray-200 resize-y outline-none"
+        className="w-full rounded-lg bg-[#0F0F0F] border border-[#2A2A2A] focus:border-[#6366F1] focus:shadow-[0_0_15px_rgba(99,102,241,0.1)] px-3 py-2 text-sm text-[#F5F5F5] resize-y outline-none transition-all placeholder:text-[#444444]"
         placeholder="Describe the scene for Veo 3..."
       />
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs text-gray-500">Camera Direction</label>
+          <label className="text-xs text-[#666666] flex items-center gap-1.5 mb-1">
+            <Camera className="w-3 h-3" />
+            Camera Direction
+          </label>
           <input
             value={camera}
             onChange={(e) => setCamera(e.target.value)}
-            className="w-full rounded bg-gray-800 border border-gray-600 focus:border-blue-500 px-2 py-1 text-sm text-gray-200 outline-none"
+            className="w-full rounded-lg bg-[#0F0F0F] border border-[#2A2A2A] focus:border-[#6366F1] focus:shadow-[0_0_15px_rgba(99,102,241,0.1)] px-2.5 py-1.5 text-sm text-[#F5F5F5] outline-none transition-all placeholder:text-[#444444]"
             placeholder="e.g. slow dolly in"
           />
         </div>
         <div>
-          <label className="text-xs text-gray-500">Lighting</label>
+          <label className="text-xs text-[#666666] flex items-center gap-1.5 mb-1">
+            <Sun className="w-3 h-3" />
+            Lighting
+          </label>
           <input
             value={lighting}
             onChange={(e) => setLighting(e.target.value)}
-            className="w-full rounded bg-gray-800 border border-gray-600 focus:border-blue-500 px-2 py-1 text-sm text-gray-200 outline-none"
+            className="w-full rounded-lg bg-[#0F0F0F] border border-[#2A2A2A] focus:border-[#6366F1] focus:shadow-[0_0_15px_rgba(99,102,241,0.1)] px-2.5 py-1.5 text-sm text-[#F5F5F5] outline-none transition-all placeholder:text-[#444444]"
             placeholder="e.g. golden hour"
           />
         </div>
       </div>
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
         <button
           onClick={handleSave}
           disabled={saving}
-          className="rounded bg-blue-600 hover:bg-blue-700 disabled:opacity-50 px-3 py-1 text-xs font-medium"
+          className="rounded-lg bg-[#6366F1] hover:bg-[#818CF8] disabled:opacity-50 px-3.5 py-1.5 text-xs font-medium text-white transition-all"
         >
           {saving ? 'Saving...' : 'Save'}
         </button>
         <button
           onClick={handleCancel}
-          className="rounded border border-gray-600 hover:border-gray-400 px-3 py-1 text-xs"
+          className="rounded-lg border border-[#2A2A2A] hover:border-[#3A3A3A] px-3.5 py-1.5 text-xs text-[#A0A0A0] hover:text-[#F5F5F5] transition-all"
         >
           Cancel
         </button>
-        <span className="text-xs text-gray-600 self-center ml-auto">Cmd+Enter to save, Esc to cancel</span>
+        <span className="text-xs text-[#444444] ml-auto">Cmd+Enter to save, Esc to cancel</span>
       </div>
     </div>
   )

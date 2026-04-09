@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { sceneApi } from '../services/sceneApi'
 import { promptApi } from '../services/promptApi'
 import { generationApi } from '../services/generationApi'
@@ -103,66 +104,75 @@ export default function GeneratePage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <div className="w-6 h-6 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-[#6366F1] border-t-transparent rounded-full animate-spin" />
       </div>
     )
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold">Clip Workshop</h2>
-          <p className="text-sm text-gray-500 mt-1">
-            Generate, preview, and refine clips in any order. Add the ones you like to the timeline.
-          </p>
+    <div className="min-h-screen bg-[#0B0B0B] px-6 py-8">
+      <div className="max-w-5xl mx-auto space-y-6">
+        {/* Section label */}
+        <p className="text-[11px] uppercase tracking-wider text-[#666666] font-medium">
+          Clip Workshop
+        </p>
+
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-2xl font-semibold text-[#F5F5F5]">Clip Workshop</h2>
+            <p className="text-sm text-[#A0A0A0] mt-1">
+              Generate, preview, and refine clips in any order. Add the ones you like to the timeline.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate(`/project/${id}/scenes`)}
+              className="flex items-center gap-2 border border-[#2A2A2A] hover:border-[#3A3A3A] bg-transparent text-[#A0A0A0] hover:text-[#F5F5F5] px-4 py-2 rounded-lg text-sm transition-all"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Scenes
+            </button>
+            <button
+              onClick={() => navigate(`/project/${id}/timeline`)}
+              className="flex items-center gap-2 rounded-lg bg-[#6366F1] hover:bg-[#818CF8] px-4 py-2 text-sm font-medium text-white shadow-[0_0_20px_rgba(99,102,241,0.15)] transition-all"
+            >
+              Open Timeline
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
+
+        {error && <p className="text-[#EF4444] text-sm">{error}</p>}
+
+        {/* Progress bar */}
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate(`/project/${id}/scenes`)}
-            className="border border-gray-600 hover:border-gray-400 px-4 py-2 rounded text-sm"
-          >
-            &larr; Scenes
-          </button>
-          <button
-            onClick={() => navigate(`/project/${id}/timeline`)}
-            className="rounded bg-green-600 hover:bg-green-700 px-4 py-2 text-sm font-medium"
-          >
-            Open Timeline &rarr;
-          </button>
+          <span className="text-xs text-[#666666]">
+            {successCount} of {totalScenes} clips generated
+          </span>
+          <div className="flex-1 h-1.5 bg-[#222222] rounded-full overflow-hidden">
+            <div
+              className="h-full bg-[#6366F1] rounded-full transition-all duration-500"
+              style={{ width: `${totalScenes > 0 ? (successCount / totalScenes) * 100 : 0}%` }}
+            />
+          </div>
         </div>
-      </div>
 
-      {error && <p className="text-red-400 text-sm">{error}</p>}
-
-      {/* Progress bar */}
-      <div className="flex items-center gap-3">
-        <span className="text-xs text-gray-400">
-          {successCount} of {totalScenes} clips generated
-        </span>
-        <div className="flex-1 h-1.5 bg-gray-800 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-green-500 rounded-full transition-all duration-500"
-            style={{ width: `${totalScenes > 0 ? (successCount / totalScenes) * 100 : 0}%` }}
-          />
+        {/* Scene cards */}
+        <div className="space-y-4">
+          {scenes.map((scene) => (
+            <SceneCard
+              key={scene.id}
+              projectId={id}
+              scene={scene}
+              initialPrompt={prompts[scene.id] || null}
+              generation={generations[scene.id] || null}
+              alreadyOnTimeline={onTimelineIds.has(generations[scene.id]?.id)}
+              onGenerationUpdate={handleGenerationUpdate}
+              onAddedToTimeline={handleAddedToTimeline}
+            />
+          ))}
         </div>
-      </div>
-
-      {/* Scene cards */}
-      <div className="space-y-4">
-        {scenes.map((scene) => (
-          <SceneCard
-            key={scene.id}
-            projectId={id}
-            scene={scene}
-            initialPrompt={prompts[scene.id] || null}
-            generation={generations[scene.id] || null}
-            alreadyOnTimeline={onTimelineIds.has(generations[scene.id]?.id)}
-            onGenerationUpdate={handleGenerationUpdate}
-            onAddedToTimeline={handleAddedToTimeline}
-          />
-        ))}
       </div>
     </div>
   )
