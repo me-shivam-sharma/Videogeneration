@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, Link } from 'react-router-dom'
+import { ArrowLeft, Upload } from 'lucide-react'
 import { timelineApi } from '../services/timelineApi'
 import { assemblyApi } from '../services/assemblyApi'
 import { generationApi } from '../services/generationApi'
@@ -11,8 +12,109 @@ import PreviewPanel from '../components/timeline/PreviewPanel'
 import MediaBin from '../components/timeline/MediaBin'
 import { useKeyboardShortcuts } from '../components/timeline/useKeyboardShortcuts'
 
+// ─── Inline styles for the full-viewport NLE shell ─────────────────────────
+// These use fixed positioning to break out of App.jsx's <main> wrapper
+// so the editor fills 100% of the browser viewport with no padding.
+
+const S = {
+  shell: {
+    position: 'fixed',
+    inset: 0,
+    zIndex: 50,
+    display: 'flex',
+    flexDirection: 'column',
+    background: '#0B0B0B',
+    color: '#F5F5F5',
+    fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
+    fontSize: '12px',
+    overflow: 'hidden',
+  },
+  topBar: {
+    height: 40,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: '0 12px',
+    background: '#0B0B0B',
+    borderBottom: '1px solid #1F1F1F',
+    flexShrink: 0,
+  },
+  mainArea: {
+    display: 'flex',
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  leftPanel: {
+    width: 220,
+    flexShrink: 0,
+    borderRight: '1px solid #1F1F1F',
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    background: '#0F0F0F',
+  },
+  centerPanel: {
+    flex: 1,
+    minWidth: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    background: '#0B0B0B',
+  },
+  rightPanel: {
+    width: 260,
+    flexShrink: 0,
+    borderLeft: '1px solid #1F1F1F',
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    background: '#0F0F0F',
+  },
+  bottomPanel: {
+    height: 240,
+    flexShrink: 0,
+    borderTop: '1px solid #1F1F1F',
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    background: '#0B0B0B',
+  },
+  panelHeader: {
+    padding: '6px 10px',
+    fontSize: '10px',
+    fontWeight: 600,
+    letterSpacing: '0.08em',
+    textTransform: 'uppercase',
+    color: '#666666',
+    borderBottom: '1px solid #1F1F1F',
+    background: '#0F0F0F',
+    flexShrink: 0,
+    userSelect: 'none',
+  },
+  topBarBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 4,
+    padding: '4px 10px',
+    fontSize: '11px',
+    fontWeight: 500,
+    color: '#A0A0A0',
+    background: 'transparent',
+    border: '1px solid #2A2A2A',
+    borderRadius: 3,
+    cursor: 'pointer',
+    transition: 'background 0.15s, border-color 0.15s',
+    flexShrink: 0,
+  },
+  topBarBtnPrimary: {
+    background: '#EF4444',
+    border: '1px solid #EF4444',
+    color: '#fff',
+  },
+}
+
 // ─── RenderButton ─────────────────────────────────────────────────────────────
-// Render status lifecycle: idle | pending | rendering | complete | error
 
 function RenderButton({ projectId }) {
   const { edlState } = useTimeline()
@@ -76,38 +178,40 @@ function RenderButton({ projectId }) {
     return (
       <button
         onClick={handleRender}
-        className="flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded bg-red-600 hover:bg-red-500 text-white transition-colors shrink-0"
+        style={{ ...S.topBarBtn, ...S.topBarBtnPrimary }}
+        onMouseEnter={(e) => { e.currentTarget.style.background = '#F87171' }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = '#EF4444' }}
       >
-        <span className="text-xs">&#9654;</span> Render
+        <span style={{ fontSize: 9 }}>&#9654;</span> Render
       </button>
     )
   }
   if (renderStatus === 'pending') {
-    return <span className="text-xs text-yellow-400 px-2 animate-pulse shrink-0">Starting...</span>
+    return <span style={{ color: '#eab308', fontSize: 11, padding: '0 8px' }}>Starting...</span>
   }
   if (renderStatus === 'rendering') {
-    return <span className="text-xs text-blue-400 px-2 animate-pulse shrink-0">Rendering...</span>
+    return <span style={{ color: '#60a5fa', fontSize: 11, padding: '0 8px' }}>Rendering...</span>
   }
   if (renderStatus === 'complete') {
     return (
-      <div className="flex items-center gap-1.5 shrink-0">
-        <span className="text-xs text-green-400">Done</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ color: '#4ade80', fontSize: 11 }}>Done</span>
         {downloadUrl && (
-          <a href={downloadUrl} download className="text-xs text-white bg-green-700 hover:bg-green-600 px-2 py-0.5 rounded transition-colors">
+          <a href={downloadUrl} download style={{ ...S.topBarBtn, background: '#15803d', borderColor: '#15803d', color: '#fff', fontSize: 11 }}>
             Download
           </a>
         )}
-        <button onClick={handleRetry} className="text-xs text-gray-400 hover:text-white px-2 py-0.5 rounded bg-gray-800 hover:bg-gray-700 transition-colors">
-          Re-render
-        </button>
+        <button onClick={handleRetry} style={{ ...S.topBarBtn, fontSize: 11 }}>Re-render</button>
       </div>
     )
   }
   if (renderStatus === 'error') {
     return (
-      <div className="flex items-center gap-1.5 shrink-0">
-        <span className="text-xs text-red-400 max-w-xs truncate">Error: {renderError}</span>
-        <button onClick={handleRetry} className="text-xs text-white bg-red-800 hover:bg-red-700 px-2 py-0.5 rounded transition-colors">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ color: '#f87171', fontSize: 11, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {renderError}
+        </span>
+        <button onClick={handleRetry} style={{ ...S.topBarBtn, background: '#991b1b', borderColor: '#991b1b', color: '#fff', fontSize: 11 }}>
           Retry
         </button>
       </div>
@@ -117,18 +221,14 @@ function RenderButton({ projectId }) {
 }
 
 // ─── ActionStrip ──────────────────────────────────────────────────────────────
-// Thin bar between the upper 3-panel zone and the timeline. Houses render +
-// EDL + history actions. Height: 32px.
 
 function ActionStrip({ projectId }) {
   const { dispatch } = useTimeline()
-  const navigate = useNavigate()
   const importInputRef = useRef(null)
 
-  // Version history
-  const [versions, setVersions]     = useState([])
-  const [versionsLoading, setVL]    = useState(false)
-  const [versionsOpen, setVO]       = useState(false)
+  const [versions, setVersions] = useState([])
+  const [versionsLoading, setVL] = useState(false)
+  const [versionsOpen, setVO] = useState(false)
 
   useEffect(() => {
     if (!versionsOpen || !projectId) return
@@ -177,43 +277,80 @@ function ActionStrip({ projectId }) {
 
   function fmtVersion(v) {
     const num = v.version ?? v.id ?? '?'
-    const ds  = v.created_at ? new Date(v.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''
+    const ds = v.created_at ? new Date(v.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''
     return `v${num}${ds ? ` (${ds})` : ''}`
   }
 
-  const btnCls = 'text-xs text-gray-400 hover:text-white px-2 py-0.5 rounded bg-transparent hover:bg-gray-800 border border-transparent hover:border-gray-700 transition-colors shrink-0'
+  const stripStyle = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    padding: '0 10px',
+    height: 28,
+    background: '#0F0F0F',
+    borderBottom: '1px solid #1F1F1F',
+    flexShrink: 0,
+    fontSize: 11,
+  }
+
+  const stripBtn = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 3,
+    padding: '2px 8px',
+    fontSize: 11,
+    color: '#666666',
+    background: 'transparent',
+    border: 'none',
+    borderRadius: 2,
+    cursor: 'pointer',
+  }
 
   return (
-    <div className="flex items-center gap-1.5 px-3 bg-gray-900/80 border-b border-gray-700/60 shrink-0" style={{ height: '32px' }}>
-      {/* Render */}
-      <RenderButton projectId={projectId} />
+    <div style={stripStyle}>
+      <button onClick={handleExportEdl} style={stripBtn}
+        onMouseEnter={(e) => { e.currentTarget.style.color = '#F5F5F5'; e.currentTarget.style.background = '#1A1A1A' }}
+        onMouseLeave={(e) => { e.currentTarget.style.color = '#666666'; e.currentTarget.style.background = 'transparent' }}
+      >Export EDL</button>
 
-      <div className="w-px h-3.5 bg-gray-700 mx-0.5 shrink-0" />
+      <button onClick={() => importInputRef.current?.click()} style={stripBtn}
+        onMouseEnter={(e) => { e.currentTarget.style.color = '#F5F5F5'; e.currentTarget.style.background = '#1A1A1A' }}
+        onMouseLeave={(e) => { e.currentTarget.style.color = '#666666'; e.currentTarget.style.background = 'transparent' }}
+      >Import EDL</button>
+      <input ref={importInputRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={handleImportEdlFile} />
 
-      {/* EDL export / import */}
-      <button onClick={handleExportEdl} className={btnCls}>Export EDL</button>
-      <button onClick={() => importInputRef.current?.click()} className={btnCls}>Import EDL</button>
-      <input ref={importInputRef} type="file" accept=".json,application/json" className="hidden" onChange={handleImportEdlFile} />
-
-      <div className="w-px h-3.5 bg-gray-700 mx-0.5 shrink-0" />
+      <div style={{ width: 1, height: 14, background: '#2A2A2A', margin: '0 2px' }} />
 
       {/* Version history */}
-      <div className="relative shrink-0">
-        <button onClick={() => setVO((o) => !o)} className={btnCls + ' flex items-center gap-1'}>
-          History <span className="text-gray-600 text-xs">{versionsOpen ? '▴' : '▾'}</span>
+      <div style={{ position: 'relative' }}>
+        <button onClick={() => setVO((o) => !o)} style={stripBtn}
+          onMouseEnter={(e) => { e.currentTarget.style.color = '#F5F5F5'; e.currentTarget.style.background = '#1A1A1A' }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = '#666666'; e.currentTarget.style.background = 'transparent' }}
+        >
+          History {versionsOpen ? '\u25b4' : '\u25be'}
         </button>
         {versionsOpen && (
-          <div className="absolute bottom-full left-0 mb-1 z-50 bg-gray-900 border border-gray-700 rounded shadow-xl min-w-40 max-h-56 overflow-y-auto">
+          <div style={{
+            position: 'absolute', bottom: '100%', left: 0, marginBottom: 4, zIndex: 100,
+            background: '#0F0F0F', border: '1px solid #2A2A2A', borderRadius: 3,
+            minWidth: 160, maxHeight: 220, overflowY: 'auto',
+          }}>
             {versionsLoading ? (
-              <div className="px-3 py-2 text-xs text-gray-500">Loading...</div>
+              <div style={{ padding: '8px 12px', color: '#666666', fontSize: 11 }}>Loading...</div>
             ) : versions.length === 0 ? (
-              <div className="px-3 py-2 text-xs text-gray-500">No saved versions</div>
+              <div style={{ padding: '8px 12px', color: '#666666', fontSize: 11 }}>No saved versions</div>
             ) : (
               versions.map((v) => (
                 <button
                   key={v.version ?? v.id}
                   onClick={() => handleLoadVersion(v.version ?? v.id)}
-                  className="w-full text-left px-3 py-1.5 text-xs text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+                  style={{
+                    display: 'block', width: '100%', textAlign: 'left',
+                    padding: '6px 12px', fontSize: 11, color: '#A0A0A0',
+                    background: 'transparent', border: 'none', cursor: 'pointer',
+                  }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = '#1A1A1A' }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}
                 >
                   {fmtVersion(v)}
                 </button>
@@ -222,17 +359,6 @@ function ActionStrip({ projectId }) {
           </div>
         )}
       </div>
-
-      {/* Spacer */}
-      <div className="flex-1" />
-
-      {/* Navigation */}
-      <button
-        onClick={() => navigate(`/project/${projectId}/export`)}
-        className="text-xs text-white font-medium px-2.5 py-0.5 rounded bg-blue-700 hover:bg-blue-600 transition-colors shrink-0"
-      >
-        Export &rarr;
-      </button>
     </div>
   )
 }
@@ -246,8 +372,8 @@ function TimelinePageInner() {
 
   useKeyboardShortcuts(id)
 
-  const [loading, setLoading]       = useState(true)
-  const [error, setError]           = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [videoUrlMap, setVideoUrlMap] = useState({})
 
   // Load timeline EDL
@@ -265,7 +391,7 @@ function TimelinePageInner() {
     load()
   }, [id, dispatch])
 
-  // Build scene_id → video URL map from generation status
+  // Build scene_id -> video URL map
   useEffect(() => {
     if (!id) return
     generationApi.batchStatus(id)
@@ -282,10 +408,10 @@ function TimelinePageInner() {
         })
         setVideoUrlMap(map)
       })
-      .catch(() => {}) // non-fatal
+      .catch(() => {})
   }, [id])
 
-  // ── Nav slot for transport bar ───────────────────────────────────────────
+  // Nav slot for transport bar
   const navSlot = (
     <button
       onClick={() => navigate(`/project/${id}/generate`)}
@@ -296,79 +422,101 @@ function TimelinePageInner() {
   )
 
   return (
-    /*
-     * Full-viewport layout (minus the app nav bar).
-     * Two stacked zones:
-     *   [upper]  ~44vh  — Media Bin | Preview | Inspector
-     *   [lower]  ~56vh  — Action strip + Transport + Timeline canvas
-     */
-    <div className="flex flex-col bg-gray-950 text-white overflow-hidden" style={{ height: 'calc(100vh - 73px)' }}>
-
-      {/* ══════════════════════════════════════════════════════════════
-          UPPER ZONE — 3-column layout
-          Media Bin (20%) | Video Preview (55%) | Inspector (25%)
-      ══════════════════════════════════════════════════════════════ */}
-      <div className="flex shrink-0 border-b border-gray-700/60" style={{ height: '44%', minHeight: 220 }}>
-
-        {/* ── Left: Media Bin ─────────────────────────────────────── */}
-        <div
-          className="shrink-0 border-r border-gray-700/60 overflow-hidden"
-          style={{ width: '20%', minWidth: 200 }}
-        >
-          <MediaBin
-            projectId={id}
-            videoUrlMap={videoUrlMap}
-            edlState={edlState}
-          />
+    <div style={S.shell}>
+      {/* ═══════ TOP BAR ═══════ */}
+      <div style={S.topBar}>
+        {/* Left: logo / back */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <Link
+            to={`/project/${id}/generate`}
+            style={{ color: '#666666', fontSize: 11, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 4 }}
+            onMouseEnter={(e) => { e.currentTarget.style.color = '#F5F5F5' }}
+            onMouseLeave={(e) => { e.currentTarget.style.color = '#666666' }}
+          >
+            <ArrowLeft size={14} /> Back
+          </Link>
+          <div style={{ width: 1, height: 16, background: '#2A2A2A' }} />
+          <span style={{ fontWeight: 600, fontSize: 13, color: '#F5F5F5', letterSpacing: '-0.02em' }}>
+            Timeline Editor
+          </span>
         </div>
 
-        {/* ── Center: Video Preview ───────────────────────────────── */}
-        <div className="flex-1 min-w-0 bg-black overflow-hidden">
-          {loading ? (
-            <div className="w-full h-full flex items-center justify-center">
-              <span className="text-xs text-gray-600">Loading...</span>
-            </div>
-          ) : (
-            <PreviewPanel videoUrlMap={videoUrlMap} />
-          )}
+        {/* Center: render + actions */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <RenderButton projectId={id} />
         </div>
 
-        {/* ── Right: Inspector ────────────────────────────────────── */}
-        <div
-          className="shrink-0 border-l border-gray-700/60 overflow-hidden"
-          style={{ width: '25%', minWidth: 220 }}
-        >
-          {loading ? (
-            <div className="w-full h-full flex items-center justify-center">
-              <span className="text-xs text-gray-600">Loading...</span>
-            </div>
-          ) : error ? (
-            <div className="w-full h-full flex flex-col items-center justify-center gap-2 px-4 text-center">
-              <span className="text-xs text-yellow-500">{error}</span>
-              <span className="text-xs text-gray-600">Timeline will be created when you add clips.</span>
-            </div>
-          ) : (
-            <InspectorPanel />
-          )}
+        {/* Right: export */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            onClick={() => navigate(`/project/${id}/export`)}
+            style={{ ...S.topBarBtn, background: '#6366F1', borderColor: '#6366F1', color: '#fff' }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#818CF8' }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#6366F1' }}
+          >
+            <Upload size={12} /> Export
+          </button>
         </div>
       </div>
 
-      {/* ══════════════════════════════════════════════════════════════
-          LOWER ZONE — Action strip + Transport bar + Canvas
-      ══════════════════════════════════════════════════════════════ */}
-      <div className="flex flex-col flex-1 min-h-0">
+      {/* ═══════ MAIN AREA (3 columns) ═══════ */}
+      <div style={S.mainArea}>
 
-        {/* Action strip: Render | EDL | History | Export */}
+        {/* ── LEFT: Media Bin ── */}
+        <div style={S.leftPanel}>
+          <div style={S.panelHeader}>Media</div>
+          <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+            <MediaBin projectId={id} videoUrlMap={videoUrlMap} edlState={edlState} />
+          </div>
+        </div>
+
+        {/* ── CENTER: Preview ── */}
+        <div style={S.centerPanel}>
+          <div style={S.panelHeader}>Preview</div>
+          <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', background: '#000' }}>
+            {loading ? (
+              <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <span style={{ color: '#444444', fontSize: 11 }}>Loading...</span>
+              </div>
+            ) : (
+              <PreviewPanel videoUrlMap={videoUrlMap} />
+            )}
+          </div>
+        </div>
+
+        {/* ── RIGHT: Inspector ── */}
+        <div style={S.rightPanel}>
+          <div style={S.panelHeader}>Inspector</div>
+          <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+            {loading ? (
+              <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <span style={{ color: '#444444', fontSize: 11 }}>Loading...</span>
+              </div>
+            ) : error ? (
+              <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 16, textAlign: 'center' }}>
+                <span style={{ color: '#eab308', fontSize: 11 }}>{error}</span>
+                <span style={{ color: '#444444', fontSize: 11 }}>Timeline will be created when you add clips.</span>
+              </div>
+            ) : (
+              <InspectorPanel />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ═══════ BOTTOM: Timeline ═══════ */}
+      <div style={S.bottomPanel}>
+        {/* Action strip: EDL export/import + history */}
         <ActionStrip projectId={id} />
 
-        {/* Transport bar: playback + timecode + tools + zoom + nav */}
+        {/* Transport controls */}
         <TransportControls rightSlot={navSlot} />
 
-        {/* Timeline canvas — fills remaining space */}
-        <div className="flex-1 min-h-0">
+        {/* Timeline canvas */}
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
           {loading ? (
-            <div className="flex items-center justify-center h-full">
-              <span className="text-xs text-gray-600">Loading timeline...</span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+              <span style={{ color: '#444444', fontSize: 11 }}>Loading timeline...</span>
             </div>
           ) : (
             <TimelineCanvas />
