@@ -47,10 +47,10 @@ function computeDuration(tracks) {
 function TBtn({ onClick, active, title, children, large, disabled }) {
   const size   = large ? 'w-8 h-8 rounded-full text-base' : 'w-6 h-6 rounded text-xs';
   const colors = active
-    ? 'bg-blue-600 hover:bg-blue-500 text-white'
+    ? 'bg-[#6366F1] hover:bg-[#818CF8] text-white'
     : disabled
-      ? 'bg-transparent text-gray-700 cursor-default'
-      : 'bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-white border border-gray-700/80';
+      ? 'bg-transparent text-[#2A2A2A] cursor-default'
+      : 'bg-[#141414] hover:bg-[#1A1A1A] text-[#666666] hover:text-[#F5F5F5] border border-[#2A2A2A]';
   return (
     <button
       onClick={disabled ? undefined : onClick}
@@ -138,7 +138,7 @@ export default function TransportControls({ rightSlot }) {
 
   return (
     <div
-      className="flex items-center gap-2 px-3 bg-gray-900 border-b border-gray-700/60 shrink-0 select-none"
+      className="flex items-center gap-2 px-3 bg-[#0F0F0F] border-b border-[#1F1F1F] shrink-0 select-none"
       style={{ height: '36px' }}
     >
       {/* ── Playback buttons ──────────────────────────── */}
@@ -155,21 +155,21 @@ export default function TransportControls({ rightSlot }) {
       </div>
 
       {/* ── Divider ───────────────────────────────────── */}
-      <div className="w-px h-4 bg-gray-700 mx-1 shrink-0" />
+      <div className="w-px h-4 bg-[#2A2A2A] mx-1 shrink-0" />
 
       {/* ── Timecode ─────────────────────────────────── */}
       <div className="flex items-center gap-1.5 shrink-0">
-        <span className="font-mono text-xs text-gray-100 tracking-widest tabular-nums bg-gray-800 px-2 py-0.5 rounded border border-gray-700/60">
+        <span className="font-['JetBrains_Mono'] text-xs text-[#F5F5F5] tracking-widest tabular-nums bg-[#0B0B0B] px-2 py-0.5 rounded border border-[#2A2A2A]">
           {timecode}
         </span>
-        <span className="text-gray-700 text-xs">/</span>
-        <span className="font-mono text-xs text-gray-500 tabular-nums">
+        <span className="text-[#2A2A2A] text-xs">/</span>
+        <span className="font-['JetBrains_Mono'] text-xs text-[#444444] tabular-nums">
           {durationCode}
         </span>
       </div>
 
       {/* ── Divider ───────────────────────────────────── */}
-      <div className="w-px h-4 bg-gray-700 mx-1 shrink-0" />
+      <div className="w-px h-4 bg-[#2A2A2A] mx-1 shrink-0" />
 
       {/* ── Tool selector ────────────────────────────── */}
       <div className="flex items-center gap-0.5" title="Tools">
@@ -182,17 +182,17 @@ export default function TransportControls({ rightSlot }) {
 
       {/* ── Zoom ─────────────────────────────────────── */}
       <div className="flex items-center gap-1.5 shrink-0">
-        <span className="text-xs text-gray-600">Z</span>
+        <span className="text-xs text-[#444444]">Z</span>
         <input
           type="range"
           min={10}
           max={200}
           value={zoom}
           onChange={onZoomChange}
-          className="w-20 accent-blue-500 cursor-pointer"
+          className="w-20 accent-[#6366F1] cursor-pointer"
           title={`Zoom: ${zoom}px/s`}
         />
-        <span className="text-xs text-gray-500 font-mono w-8 text-right tabular-nums">
+        <span className="text-xs text-[#666666] font-['JetBrains_Mono'] w-8 text-right tabular-nums">
           {zoom}
         </span>
       </div>
@@ -200,7 +200,7 @@ export default function TransportControls({ rightSlot }) {
       {/* ── Right slot (nav buttons from page) ───────── */}
       {rightSlot && (
         <>
-          <div className="w-px h-4 bg-gray-700 mx-1 shrink-0" />
+          <div className="w-px h-4 bg-[#2A2A2A] mx-1 shrink-0" />
           {rightSlot}
         </>
       )}

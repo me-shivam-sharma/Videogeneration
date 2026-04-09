@@ -151,9 +151,9 @@ export default function PreviewPanel({ videoUrlMap = {} }) {
   const hasClips = videoClips.length > 0;
 
   return (
-    <div className="w-full h-full bg-black flex flex-col select-none">
+    <div className="w-full h-full bg-[#0B0B0B] flex flex-col select-none">
       {/* Video area — fills available space */}
-      <div className="flex-1 relative flex items-center justify-center min-h-0 overflow-hidden">
+      <div className="flex-1 relative flex items-center justify-center min-h-0 overflow-hidden bg-black">
         {/*
           Single <video> always in the DOM so videoRef is stable.
           We show/hide it via visibility rather than conditional rendering.
@@ -175,15 +175,15 @@ export default function PreviewPanel({ videoUrlMap = {} }) {
         {!currentVideoUrl && (
           <div className="flex flex-col items-center gap-3 text-center px-6">
             <div
-              className="rounded border border-gray-700 flex items-center justify-center"
+              className="rounded border border-[#2A2A2A] flex items-center justify-center"
               style={{ width: 160, height: 90, background: '#111' }}
             >
-              <span className="text-gray-600 text-xs">No Video</span>
+              <span className="text-[#444444] text-xs">No Video</span>
             </div>
-            <p className="text-gray-500 text-xs">
+            <p className="text-xs">
               {hasClips
-                ? 'No generation available for this clip'
-                : 'Press Play or scrub the timeline'}
+                ? <span className="text-[#666666]">No generation available for this clip</span>
+                : <span className="text-[#444444]">Press Play or scrub the timeline</span>}
             </p>
           </div>
         )}
@@ -191,20 +191,20 @@ export default function PreviewPanel({ videoUrlMap = {} }) {
 
       {/* Scene info bar */}
       <div
-        className="shrink-0 flex items-center justify-between px-3 border-t border-gray-800"
-        style={{ height: 36, background: '#0a0a0a' }}
+        className="shrink-0 flex items-center justify-between px-3 bg-[#0F0F0F] border-t border-[#1F1F1F]"
+        style={{ height: 36 }}
       >
         {/* Left: scene title */}
-        <span className="text-xs text-gray-300 truncate max-w-[50%]">
+        <span className="text-xs text-[#A0A0A0] truncate max-w-[50%]">
           {sceneTitle ?? (hasClips ? '' : 'No clips')}
         </span>
 
         {/* Right: timecode + scene counter */}
         <div className="flex items-center gap-3 shrink-0">
           {sceneLabel && (
-            <span className="text-xs text-gray-500">{sceneLabel}</span>
+            <span className="text-xs text-[#666666]">{sceneLabel}</span>
           )}
-          <span className="text-xs font-mono text-gray-400">{timecode}</span>
+          <span className="text-xs font-['JetBrains_Mono'] text-[#F5F5F5]">{timecode}</span>
         </div>
       </div>
     </div>
