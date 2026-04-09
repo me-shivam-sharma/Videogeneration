@@ -5,7 +5,7 @@ import { useTimeline } from './TimelineContext';
 
 function SectionHeader({ label }) {
   return (
-    <h3 className="text-gray-400 text-xs uppercase tracking-wide font-semibold mb-2 mt-4 first:mt-0">
+    <h3 className="text-[#666666] text-xs uppercase tracking-wide font-semibold mb-2 mt-4 first:mt-0">
       {label}
     </h3>
   );
@@ -14,17 +14,17 @@ function SectionHeader({ label }) {
 function Row({ label, children }) {
   return (
     <div className="flex items-center justify-between gap-2 mb-2">
-      <label className="text-xs text-gray-400 shrink-0 w-28">{label}</label>
+      <label className="text-[11px] text-[#666666] shrink-0 w-28">{label}</label>
       <div className="flex-1">{children}</div>
     </div>
   );
 }
 
 const inputCls =
-  'w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-xs text-gray-200 focus:outline-none focus:border-blue-500';
+  'w-full bg-[#0B0B0B] border border-[#2A2A2A] rounded px-2 py-1 text-xs text-[#F5F5F5] focus:outline-none focus:border-[#6366F1]';
 
 const selectCls =
-  'w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 text-xs text-gray-200 focus:outline-none focus:border-blue-500 cursor-pointer';
+  'w-full bg-[#0B0B0B] border border-[#2A2A2A] rounded px-2 py-1 text-xs text-[#F5F5F5] focus:outline-none focus:border-[#6366F1] cursor-pointer';
 
 function NumberInput({ value, onChange, step = 0.01, min, max }) {
   return (
@@ -45,14 +45,14 @@ function RangeInput({ value, onChange, min, max, step = 0.01 }) {
     <div className="flex items-center gap-2">
       <input
         type="range"
-        className="flex-1 accent-blue-500"
+        className="flex-1 accent-[#6366F1]"
         value={value ?? 0}
         min={min}
         max={max}
         step={step}
         onChange={(e) => onChange(Number(e.target.value))}
       />
-      <span className="text-xs text-gray-400 font-mono w-10 text-right shrink-0">
+      <span className="text-xs text-[#A0A0A0] font-mono w-10 text-right shrink-0">
         {(value ?? 0).toFixed(2)}
       </span>
     </div>
@@ -382,19 +382,7 @@ export default function InspectorPanel() {
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex flex-col bg-gray-900 h-full overflow-hidden">
-      {/* Header */}
-      <div className="px-3 py-2 border-b border-gray-700 shrink-0">
-        <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-          Inspector
-        </span>
-        {clip && (
-          <span className="ml-2 text-xs text-gray-500 truncate">
-            — {clip.id}
-          </span>
-        )}
-      </div>
-
+    <div className="flex flex-col bg-[#0F0F0F] h-full overflow-hidden">
       {/* Body — scrollable */}
       <div className="flex-1 overflow-y-auto p-3 min-h-0">
         {clipType === 'video' && clip && (

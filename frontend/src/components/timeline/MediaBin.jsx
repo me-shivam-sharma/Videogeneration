@@ -37,24 +37,24 @@ function MediaBinItem({ scene, generation, isOnTimeline }) {
       className={[
         'group relative flex items-start gap-2.5 px-2.5 py-2 rounded-lg cursor-pointer select-none transition-colors',
         isOnTimeline
-          ? 'bg-blue-950/60 border border-blue-700/50 hover:bg-blue-950/80'
-          : 'bg-gray-800/60 border border-gray-700/40 hover:bg-gray-800',
+          ? 'bg-[#6366F1]/5 border border-[#6366F1]/30 hover:bg-[#6366F1]/10'
+          : 'bg-[#141414] border border-[#2A2A2A] hover:bg-[#1A1A1A]',
       ].join(' ')}
       title={title}
     >
       {/* Thumbnail placeholder */}
       <div
-        className="shrink-0 rounded overflow-hidden flex items-center justify-center bg-gray-900 border border-gray-700/60"
+        className="shrink-0 rounded overflow-hidden flex items-center justify-center bg-[#0B0B0B] border border-[#1F1F1F]"
         style={{ width: 52, height: 30 }}
       >
         {hasVideo ? (
-          <div className="w-full h-full relative flex items-center justify-center bg-gray-800">
-            <span className="text-gray-500 group-hover:text-gray-300 transition-colors">
+          <div className="w-full h-full relative flex items-center justify-center bg-[#0B0B0B]">
+            <span className="text-[#666666] group-hover:text-[#A0A0A0] transition-colors">
               <PlayIcon />
             </span>
           </div>
         ) : (
-          <span className="text-gray-600">
+          <span className="text-[#444444]">
             <VideoIcon />
           </span>
         )}
@@ -62,19 +62,19 @@ function MediaBinItem({ scene, generation, isOnTimeline }) {
 
       {/* Info */}
       <div className="flex-1 min-w-0">
-        <p className="text-xs text-gray-200 font-medium leading-tight truncate">{title}</p>
+        <p className="text-xs text-[#F5F5F5] font-medium leading-tight truncate">{title}</p>
         <div className="flex items-center gap-1.5 mt-0.5">
           {/* Scene number */}
-          <span className="text-gray-600 text-xs">#{sceneNum}</span>
+          <span className="text-[#666666] text-xs">#{sceneNum}</span>
 
           {/* Duration badge */}
           {durationLabel && (
-            <span className="text-gray-500 text-xs font-mono">{durationLabel}</span>
+            <span className="text-[#A0A0A0] bg-[#222222] text-xs font-mono px-1 rounded">{durationLabel}</span>
           )}
 
           {/* On-timeline indicator */}
           {isOnTimeline && (
-            <span className="text-blue-400 text-xs">on timeline</span>
+            <span className="text-[#818CF8] bg-[#6366F1]/10 text-xs px-1 rounded">on timeline</span>
           )}
         </div>
       </div>
@@ -83,9 +83,9 @@ function MediaBinItem({ scene, generation, isOnTimeline }) {
       <div
         className={[
           'absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full shrink-0',
-          status === 'ready' ? 'bg-green-500' :
-          status === 'processing' ? 'bg-yellow-500 animate-pulse' :
-          'bg-gray-600',
+          status === 'ready' ? 'bg-[#22C55E]' :
+          status === 'processing' ? 'bg-[#EAB308] animate-pulse' :
+          'bg-[#444444]',
         ].join(' ')}
         title={status === 'ready' ? 'Video ready' : status === 'processing' ? 'Processing' : 'No video yet'}
       />
@@ -143,47 +143,37 @@ export default function MediaBin({ projectId, videoUrlMap = {}, edlState }) {
     : scenes
 
   return (
-    <div className="flex flex-col h-full bg-gray-900 overflow-hidden">
-      {/* Header */}
-      <div className="shrink-0 px-3 pt-2.5 pb-2 border-b border-gray-700/60">
-        <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-          Media
-        </span>
-        {scenes.length > 0 && (
-          <span className="ml-2 text-xs text-gray-600">{scenes.length} clips</span>
-        )}
-      </div>
-
+    <div className="flex flex-col h-full bg-[#0F0F0F] overflow-hidden">
       {/* Search / filter */}
       {scenes.length > 4 && (
-        <div className="shrink-0 px-2.5 py-1.5 border-b border-gray-700/40">
+        <div className="shrink-0 px-2.5 py-1.5 border-b border-[#1F1F1F]">
           <input
             type="text"
             placeholder="Filter scenes..."
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="w-full bg-gray-800 border border-gray-700/60 rounded px-2 py-1 text-xs text-gray-300 placeholder-gray-600 focus:outline-none focus:border-blue-600 transition-colors"
+            className="w-full bg-[#0B0B0B] border border-[#2A2A2A] rounded px-2 py-1 text-xs text-[#A0A0A0] placeholder-[#444444] focus:outline-none focus:border-[#6366F1] transition-colors"
           />
         </div>
       )}
 
       {/* Scene list */}
-      <div className="flex-1 overflow-y-auto min-h-0 p-2 space-y-1">
+      <div className="flex-1 overflow-y-auto min-h-0 p-2 space-y-1 bg-[#0F0F0F]">
         {loading && (
           <div className="flex items-center justify-center h-16">
-            <span className="text-xs text-gray-600">Loading scenes...</span>
+            <span className="text-xs text-[#444444]">Loading scenes...</span>
           </div>
         )}
 
         {!loading && error && (
           <div className="flex items-center justify-center h-16 px-3 text-center">
-            <span className="text-xs text-red-400">{error}</span>
+            <span className="text-xs text-[#EF4444]">{error}</span>
           </div>
         )}
 
         {!loading && !error && filteredScenes.length === 0 && (
           <div className="flex flex-col items-center justify-center h-16 gap-1">
-            <span className="text-xs text-gray-600">
+            <span className="text-xs text-[#444444]">
               {filter ? 'No matching scenes' : 'No scenes yet'}
             </span>
           </div>
